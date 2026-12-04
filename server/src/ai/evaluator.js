@@ -38,15 +38,34 @@ const BRAND = {
     'Uses only facts from the company brief, follows its do\'s and don\'ts and brand voice, makes no exaggerated or false claims, and clearly discloses the ambassador relationship (e.g. "#ad" or "I\'m a brand ambassador").',
 };
 
-export const RUBRICS = {
-  standard: { criteria: CORE, points: 25 },
-  ambassador: { criteria: [...CORE, BRAND], points: 20 },
+// Track-appropriate rubrics: the same core skills, worded and weighted for each track.
+const JUNIOR = [
+  { key: 'clarity', label: 'Easy to Understand', description: 'Can a friend follow it? Start with something exciting, say what it is, and end by telling people what to do.' },
+  { key: 'audience', label: 'Who It\'s For', description: 'Do you say who would love this (like classmates, neighbours or dog owners) and why they\'d care?' },
+  { key: 'value', label: 'Why It\'s Awesome', description: 'Do you show what makes your product special and give a clear "come and get it" message?' },
+  { key: 'visual', label: 'Looks & Energy', description: 'Is the product easy to see, with good light, big words if you use them, and lots of energy?' },
+];
+const RESULTS = {
+  key: 'results',
+  label: 'Measurable Outcome & ROI',
+  description: 'Defines a target customer action and a KPI (e.g. conversion rate, cost per acquisition, revenue), a budget or cost assumption, and how success will be measured or tested.',
 };
+
+export const RUBRICS = {
+  standard: { criteria: CORE, points: 25, track: 'Growth Accelerator' },
+  junior: { criteria: JUNIOR, points: 25, track: 'Junior Creators' },
+  executive: { criteria: [...CORE, RESULTS], points: 20, track: 'Executive Pro' },
+  ambassador: { criteria: [...CORE, BRAND], points: 20, track: 'Ambassador Mission' },
+};
+
+/** Which rubric applies: Ambassador Missions keep their own; otherwise it follows the learner's track. */
+export const rubricKey = (challenge, role) =>
+  challenge?.kind === 'ambassador' ? 'ambassador' : role === 'kid' ? 'junior' : role === 'professional' ? 'executive' : 'standard';
 // kept for callers that only need the standard rubric
 export const RUBRIC = RUBRICS.standard.criteria;
 export const POINTS_PER_CRITERION = RUBRICS.standard.points;
 
-export const rubricFor = (challenge) => RUBRICS[challenge?.kind === 'ambassador' ? 'ambassador' : 'standard'];
+export const rubricFor = (challenge, role) => RUBRICS[rubricKey(challenge, role)];
 
 function evaluationSchema(rubric) {
   const Criterion = z.object({
@@ -126,7 +145,7 @@ export function finalize(raw, mode, rubric = RUBRICS.standard) {
  * @param {string} p.role       learner role
  */
 export async function evaluateSubmission({ challenge, submission, role }) {
-  const rubric = rubricFor(challenge);
+  const rubric = rubricFor(challenge, role);
   const isAmbassador = challenge.kind === 'ambassador';
   const client = getClient();
   if (!client) return finalize(heuristicEvaluate(challenge, submission, rubric), 'offline-demo', rubric);
@@ -188,6 +207,7 @@ const SIGNALS = {
   value: ['benefit', 'save', 'unique', 'only', 'better', 'free', 'discount', 'why', 'problem', 'solve', 'buy', 'order'],
   visual: ['video', 'show', 'close-up', 'lighting', 'caption', 'text', 'color', 'sign', 'flyer', 'demo', 'thumbnail', 'background'],
   brand: ['#ad', 'ambassador', 'disclose', 'partner', 'brand', 'honest', 'official', 'link'],
+  results: ['roi', 'kpi', 'conversion', 'budget', 'metric', 'target', '%', 'cost per', 'revenue', 'measure', 'test', 'cac', 'margin'],
 };
 
 export function heuristicEvaluate(challenge, submission, rubric = RUBRICS.standard) {

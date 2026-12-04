@@ -6,18 +6,30 @@ import { Loading, ROLE_INFO } from './common.jsx';
 import { Brand, APP_NAME } from './Brand.jsx';
 import { Icon } from './Icon.jsx';
 
-const NAV = [
-  { to: '/app', label: 'Home', icon: 'home', end: true },
-  { to: '/app/course', label: 'My Course', icon: 'map' },
-  { to: '/app/learn', label: 'Library', icon: 'learn' },
-  { to: '/app/ideas', label: 'Ideas', icon: 'ideas' },
-  { to: '/app/interviews', label: 'Interviews', icon: 'interviews' },
-  { to: '/app/studio', label: 'Studio', icon: 'studio' },
-  { to: '/app/showcase', label: 'Showcase', icon: 'showcase' },
-  { to: '/app/certificates', label: 'Certificates', icon: 'certificates' },
-  { to: '/app/ambassador', label: 'Ambassador', icon: 'ambassador' },
-  { to: '/app/lab', label: 'My Lab', icon: 'lab' },
-];
+const ITEMS = {
+  home: { to: '/app', label: 'Home', icon: 'home', end: true },
+  course: { to: '/app/course', label: 'My Course', icon: 'map' },
+  library: { to: '/app/learn', label: 'Library', icon: 'learn' },
+  toolkit: { to: '/app/toolkit', label: 'Toolkit', icon: 'zap' },
+  storyboard: { to: '/app/storyboard', label: 'Storyboard', icon: 'image' },
+  medals: { to: '/app/medals', label: 'Medal Club', icon: 'medal' },
+  ideas: { to: '/app/ideas', label: 'Ideas', icon: 'ideas' },
+  interviews: { to: '/app/interviews', label: 'Interviews', icon: 'interviews' },
+  studio: { to: '/app/studio', label: 'Studio', icon: 'studio' },
+  showcase: { to: '/app/showcase', label: 'Showcase', icon: 'showcase' },
+  certificates: { to: '/app/certificates', label: 'Certificates', icon: 'certificates' },
+  ambassador: { to: '/app/ambassador', label: 'Ambassador', icon: 'ambassador' },
+  lab: { to: '/app/lab', label: 'My Lab', icon: 'lab' },
+  admin: { to: '/app/admin', label: 'Admin', icon: 'admin' },
+};
+// Each track gets its own menu: juniors see creative tools first; grown-ups see the toolkit.
+const MENUS = {
+  kid: ['home', 'course', 'storyboard', 'medals', 'studio', 'showcase', 'ideas', 'library', 'interviews', 'certificates'],
+  adult: ['home', 'course', 'toolkit', 'library', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador', 'lab'],
+  professional: ['home', 'course', 'toolkit', 'library', 'interviews', 'studio', 'ideas', 'showcase', 'certificates', 'ambassador', 'lab'],
+  admin: ['home', 'course', 'toolkit', 'library', 'storyboard', 'medals', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador', 'lab', 'admin'],
+};
+const NAV = Object.values(ITEMS);
 
 export function usePublicTheme() {
   useEffect(() => {
@@ -87,7 +99,7 @@ export default function AppShell() {
   // first visit: take the quick personalisation test (admins skip it)
   if (!user.personal && user.role !== 'admin' && !location.pathname.startsWith('/app/personalize')) return <Navigate to="/app/personalize" replace />;
 
-  const nav = [...NAV, ...(user.role === 'admin' ? [{ to: '/app/admin', label: 'Admin', icon: 'admin' }] : [])];
+  const nav = (MENUS[user.role] ?? MENUS.adult).map((k) => ITEMS[k]);
   const roleInfo = ROLE_INFO[user.role] ?? { label: 'Admin', emoji: '🛠️' };
 
   async function onLogout() {

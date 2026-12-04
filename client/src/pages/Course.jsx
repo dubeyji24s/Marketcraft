@@ -10,8 +10,8 @@ import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
 import { announcePlay } from '../lib/play.js';
 
-const FORMAT_TEXT = { shorts: 'Shorts first', swipe: 'Swipe cards', read: 'In-depth reading' };
-const TRACK_TEXT = { kid: 'Kid Entrepreneur track', owner: 'Business Owner track', pro: 'Professional track' };
+const FORMAT_TEXT = { shorts: 'Shorts first', swipe: 'Swipe cards', listen: 'Audio walkthroughs', read: 'In-depth reading' };
+const TRACK_TEXT = { kid: 'Junior Creators track', owner: 'Growth Accelerator track', pro: 'Executive Pro track' };
 
 export default function Course() {
   const user = useAuth((s) => s.user);
@@ -42,11 +42,12 @@ export default function Course() {
 
   const steps = today && [
     { id: 'short', icon: 'studio', tone: 'pink', title: kid ? 'Watch today\'s short' : 'Watch the short', time: '~1–2 min', done: today.steps.short, to: `/app/learn/${today.lessonId}/short?day=${today.day}&p=${encodeURIComponent(today.project.text)}`, cta: 'Play' },
+    c.profile.format === 'listen' && { id: 'listen', icon: 'interviews', tone: 'cyan', title: 'Listen to the walkthrough', time: `~${Math.max(3, Math.round(today.minutes * 0.35))} min`, done: false, to: `/app/learn/${today.lessonId}/listen`, cta: 'Listen', optional: true },
     { id: 'lesson', icon: 'phone', tone: 'violet', title: c.profile.format === 'read' ? 'Read the lesson + quiz' : 'Swipe the lesson + quiz', time: c.profile.format === 'read' ? 'in depth' : '~4–6 min', done: today.steps.lesson, to: c.profile.format === 'read' ? `/app/learn/${today.lessonId}` : `/app/learn/${today.lessonId}/cards`, cta: 'Start', alt: c.profile.format === 'read' ? { to: `/app/learn/${today.lessonId}/cards`, label: 'Swipe instead' } : { to: `/app/learn/${today.lessonId}`, label: 'Read instead' } },
     { id: 'decide', icon: 'compass', tone: 'green', title: 'Make the real-world decision', time: '~2 min', done: today.steps.decide, to: `/app/learn/${today.lessonId}/cards`, cta: 'Decide', note: 'Inside the swipe lesson' },
     { id: 'review', icon: 'review', tone: 'teal', title: 'Daily Flashback (bonus)', time: '~2 min', done: today.steps.review, to: '/app/review', cta: 'Play', optional: true },
     { id: 'project', icon: 'tool', tone: 'orange', title: kid ? 'Your mission' : 'Do it: today\'s project', time: c.profile.minutes >= 30 ? '~10–15 min' : '~5 min', done: today.steps.project, text: today.project.text, to: today.project.to, cta: 'Open', manual: true },
-  ];
+  ].filter(Boolean);
 
   return (
     <div className="stack" style={{ '--gap': '22px' }}>

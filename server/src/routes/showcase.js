@@ -135,45 +135,65 @@ router.post('/:id/view', async (req, res) => {
   res.json({ views: (item.viewers ?? viewers).length });
 });
 
-// ---- junior medal ------------------------------------------------------------------------
-// Juniors (kid accounts, run by a parent) whose marketing video reaches 1,000 views can ask
-// for a free medal posted home. The parent enters the address; an admin checks the claim and
-// posts the medal; the address is deleted as soon as the medal ships or the claim is declined.
-const ACTIVE = ['requested', 'approved', 'shipped'];
-const myClaim = (userId) => db.all('medals', (m) => m.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+// ---- Medal Club (junior physical reward) -------------------------------------------------
+// Juniors (kid accounts, run by a parent) submit a marketing video link and its view count.
+// Videos posted in the Marketcraft Showcase are verified automatically from unique member views;
+// links on other sites are checked by an admin. Once a submission is verified at 1,000+ views,
+// the parent fills in the "Claim your physical medal" form. The address is shown only to the
+// admin and deleted as soon as the medal ships (or the claim is declined).
+// Statuses: submitted -> verified | below | declined; verified -> claimed -> shipped.
+const MILESTONES = [100, 250, 500, 1000];
+const myMedals = (userId) => db.all('medals', (m) => m.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const owner = (m) => db.get('users', m.userId);
 const claimOut = (m, admin = false) =>
   m && {
     id: m.id,
-    status: m.status,
+    status: m.status === 'requested' ? 'claimed' : m.status,
     source: m.source,
-    showcaseId: m.showcaseId,
-    showcaseTitle: db.get('showcase', m.showcaseId)?.title ?? null,
+    platform: m.platform ?? null,
+    showcaseId: m.showcaseId ?? null,
+    showcaseTitle: m.showcaseId ? db.get('showcase', m.showcaseId)?.title ?? null : null,
+    externalUrl: m.externalUrl ?? null,
     views: m.views,
-    externalUrl: m.externalUrl,
+    verifiedViews: m.verifiedViews ?? null,
     note: m.note ?? null,
     createdAt: m.createdAt,
+    verifiedAt: m.verifiedAt ?? null,
     shippedAt: m.shippedAt ?? null,
     // the full address is only ever shown to admins, and only until the medal ships
     shipTo: admin ? m.shipping ?? null : m.shipping ? { city: m.shipping.city, country: m.shipping.country } : null,
-    ...(admin ? { learner: db.get('users', m.userId)?.name ?? 'Former learner', parentName: db.get('users', m.userId)?.parentName ?? null, contactEmail: db.get('users', m.userId)?.email ?? null } : {}),
+    ...(admin ? { learner: owner(m)?.name ?? 'Former learner', parentName: owner(m)?.parentName ?? null, contactEmail: owner(m)?.email ?? null } : {}),
   };
 
 router.get('/medal/status', (req, res) => {
-  const junior = req.user.role === 'kid';
   const videos = db
     .all('showcase', (i) => i.userId === req.user.id && i.visibility === 'community' && i.status === 'approved')
     .map((i) => ({ id: i.id, title: i.title, views: i.viewers?.length ?? 0 }))
     .sort((a, b) => b.views - a.views);
-  res.json({ junior, threshold: MEDAL_VIEWS, videos, claim: claimOut(myClaim(req.user.id)) });
+  const subs = myMedals(req.user.id);
+  const best = Math.max(0, videos[0]?.views ?? 0, ...subs.filter((m) => m.status !== 'declined').map((m) => m.verifiedViews ?? 0));
+  const claimed = subs.find((m) => ['claimed', 'requested', 'shipped'].includes(m.status));
+  res.json({
+    junior: req.user.role === 'kid',
+    threshold: MEDAL_VIEWS,
+    milestones: MILESTONES.map((n) => ({ views: n, reached: best >= n })),
+    bestVerifiedViews: best,
+    videos,
+    submissions: subs.map((m) => claimOut(m)),
+    claim: claimOut(claimed ?? subs[0] ?? null),
+  });
 });
 
-const medalLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: 5, keyGenerator: (req) => req.user.id, message: { error: 'Too many medal requests today. Try again tomorrow.' } });
+const medalLimiter = rateLimit({ windowMs: 24 * 60 * 60 * 1000, limit: 12, keyGenerator: (req) => req.user.id, message: { error: 'Too many medal requests today. Try again tomorrow.' } });
 const line = (min, max, msg) => z.string().trim().min(min, msg).max(max);
-const ClaimSchema = z.object({
-  showcaseId: z.string().min(1, 'Choose the video that reached 1,000 views.'),
+const SubmitSchema = z.object({
   source: z.enum(['marketcraft', 'external']),
-  externalUrl: z.string().trim().url().refine((u) => u.startsWith('https://'), 'The link must start with https://').optional().or(z.literal('')),
-  externalViews: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+  showcaseId: z.string().optional(),
+  url: z.string().trim().url('Paste the full link to your video.').refine((u) => u.startsWith('https://'), 'The link must start with https://').optional().or(z.literal('')),
+  platform: z.string().trim().max(30).optional(),
+  views: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+});
+const ShippingSchema = z.object({
   parentConfirm: z.literal(true, { error: 'A parent or guardian must confirm the address.' }),
   shipping: z.object({
     recipientName: line(2, 80, 'Enter the parent or guardian\'s name.'),
@@ -186,33 +206,40 @@ const ClaimSchema = z.object({
   }),
 });
 
-router.post('/medal/claim', medalLimiter, async (req, res) => {
-  if (req.user.role !== 'kid') return res.status(403).json({ error: 'The medal is for junior (kid) accounts.' });
-  const current = myClaim(req.user.id);
-  if (current && ACTIVE.includes(current.status)) return res.status(409).json({ error: 'You already have a medal request. Check its status below.' });
-  const parsed = ClaimSchema.safeParse(req.body ?? {});
+/** Step 1: submit a video for verification. */
+router.post('/medal/submit', medalLimiter, async (req, res) => {
+  if (req.user.role !== 'kid') return res.status(403).json({ error: 'The Medal Club is for Junior Creators accounts.' });
+  const subs = myMedals(req.user.id);
+  if (subs.some((m) => ['claimed', 'requested', 'shipped'].includes(m.status))) return res.status(409).json({ error: 'You already earned your medal. Amazing work!' });
+  if (subs.some((m) => ['submitted', 'verified'].includes(m.status))) return res.status(409).json({ error: 'You already have a video in the Medal Club. Check its status below.' });
+  const parsed = SubmitSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const d = parsed.data;
-  const item = db.get('showcase', d.showcaseId);
-  if (!item || item.userId !== req.user.id) return res.status(404).json({ error: 'Choose one of your own Showcase videos.' });
-  const views = item.viewers?.length ?? 0;
   if (d.source === 'marketcraft') {
+    const item = d.showcaseId && db.get('showcase', d.showcaseId);
+    if (!item || item.userId !== req.user.id) return res.status(404).json({ error: 'Choose one of your own Showcase videos.' });
     if (item.visibility !== 'community' || item.status !== 'approved') return res.status(400).json({ error: 'The video must be approved for the community first.' });
+    const views = item.viewers?.length ?? 0;
     if (views < MEDAL_VIEWS) return res.status(400).json({ error: `This video has ${views} of ${MEDAL_VIEWS} views so far. Keep sharing!` });
-  } else {
-    if (!d.externalUrl) return res.status(400).json({ error: 'Paste the link to the video where it got 1,000 views.' });
-    if ((d.externalViews ?? 0) < MEDAL_VIEWS) return res.status(400).json({ error: `The video needs at least ${MEDAL_VIEWS} views.` });
+    const m = await db.insert('medals', { userId: req.user.id, source: 'marketcraft', showcaseId: item.id, views, verifiedViews: views, verifiedAt: new Date().toISOString(), status: 'verified', shipping: null });
+    const newBadges = await reward(req.user, { xp: 100, badges: ['medal'] });
+    return res.status(201).json({ submission: claimOut(m), newBadges });
   }
-  const claim = await db.insert('medals', {
-    userId: req.user.id,
-    showcaseId: item.id,
-    source: d.source,
-    views: d.source === 'marketcraft' ? views : d.externalViews,
-    externalUrl: d.source === 'external' ? d.externalUrl : null,
-    shipping: d.shipping,
-    status: 'requested',
-  });
-  res.status(201).json({ claim: claimOut(claim) });
+  if (!d.url) return res.status(400).json({ error: 'Paste the link to your video (for example on YouTube).' });
+  if ((d.views ?? 0) < 1) return res.status(400).json({ error: 'How many views does it have right now?' });
+  const m = await db.insert('medals', { userId: req.user.id, source: 'external', externalUrl: d.url, platform: d.platform || null, views: d.views, verifiedViews: null, status: 'submitted', shipping: null });
+  res.status(201).json({ submission: claimOut(m) });
+});
+
+/** Step 2 (after verification at 1,000+ views): a parent claims the physical medal. */
+router.post('/medal/claim/:id', medalLimiter, async (req, res) => {
+  const m = db.get('medals', req.params.id);
+  if (!m || m.userId !== req.user.id) return res.status(404).json({ error: 'Submission not found.' });
+  if (m.status !== 'verified') return res.status(400).json({ error: m.status === 'submitted' ? 'Your video is still being checked. You can claim once it\'s verified.' : 'This submission can\'t be claimed.' });
+  const parsed = ShippingSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const saved = await db.update('medals', m.id, { shipping: parsed.data.shipping, status: 'claimed', claimedAt: new Date().toISOString() });
+  res.json({ claim: claimOut(saved) });
 });
 
 router.get('/medal/claims', requireAdmin, (req, res) => {
@@ -220,20 +247,32 @@ router.get('/medal/claims', requireAdmin, (req, res) => {
   res.json({ claims, threshold: MEDAL_VIEWS });
 });
 
+/** Admin: verify a link's views, mark shipped, or decline. Shipping or declining deletes the address. */
 router.post('/medal/claims/:id', requireAdmin, async (req, res) => {
-  const parsed = z.object({ status: z.enum(['approved', 'shipped', 'declined']), note: z.string().trim().max(300).optional() }).safeParse(req.body ?? {});
-  if (!parsed.success) return res.status(400).json({ error: 'Choose approve, shipped or decline.' });
+  const parsed = z.object({ status: z.enum(['verified', 'shipped', 'declined']), verifiedViews: z.coerce.number().int().min(0).optional(), note: z.string().trim().max(300).optional() }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Choose verify, shipped or decline.' });
   const m = db.get('medals', req.params.id);
-  if (!m) return res.status(404).json({ error: 'Claim not found.' });
-  const { status, note } = parsed.data;
-  const patch = { status, note: note || m.note || null };
-  if (status === 'shipped') patch.shippedAt = new Date().toISOString();
-  // privacy: the home address is deleted once it is no longer needed
-  if (status === 'shipped' || status === 'declined') patch.shipping = null;
+  if (!m) return res.status(404).json({ error: 'Submission not found.' });
+  const { status, verifiedViews, note } = parsed.data;
+  const was = m.status;
+  if (status === 'verified' && !['submitted', 'below'].includes(was)) return res.status(400).json({ error: 'Only submitted videos can be verified.' });
+  const patch = { note: note || m.note || null };
+  if (status === 'verified') {
+    const v = verifiedViews ?? m.views ?? 0;
+    patch.verifiedViews = v;
+    patch.verifiedAt = new Date().toISOString();
+    patch.status = v >= MEDAL_VIEWS ? 'verified' : 'below';
+    if (patch.status === 'below' && !note) patch.note = `We counted ${v} views. Keep sharing and submit again when you pass ${MEDAL_VIEWS}!`;
+  } else if (status === 'shipped') {
+    if (!['claimed', 'requested'].includes(m.status)) return res.status(400).json({ error: 'Only claimed medals can be marked shipped.' });
+    Object.assign(patch, { status: 'shipped', shippedAt: new Date().toISOString(), shipping: null });
+  } else {
+    Object.assign(patch, { status: 'declined', shipping: null });
+  }
   const saved = await db.update('medals', m.id, patch);
-  if (status === 'approved' || status === 'shipped') {
-    const owner = db.get('users', m.userId);
-    if (owner) await reward(owner, { xp: 100, badges: ['medal'] });
+  if (saved.status === 'verified' && was !== 'verified') {
+    const o = owner(saved);
+    if (o) await reward(o, { xp: 100, badges: ['medal'] });
   }
   res.json({ claim: claimOut(saved, true) });
 });

@@ -244,7 +244,7 @@ function ProfileFields({ form, setForm, accountWord = 'account' }) {
   return (
     <>
       <fieldset className="field" style={{ border: 0, padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 8 }}>Who is learning?</legend>
+        <legend style={{ fontWeight: 600, marginBottom: 8 }}>Choose your track</legend>
         <div className="segmented" role="radiogroup">
           {Object.entries(ROLE_INFO).map(([key, r]) => (
             <button type="button" key={key} role="radio" aria-checked={form.role === key} className="choice" onClick={() => setForm({ ...form, role: key })}>
@@ -295,7 +295,7 @@ function ProfileFields({ form, setForm, accountWord = 'account' }) {
       ) : (
         <label className="checkbox field">
           <input type="checkbox" checked={form.adultConfirmed} onChange={set('adultConfirmed')} />
-          <span>I confirm I am <b>18 or older</b>. (Under 18? Ask a parent to sign up as a Kid Entrepreneur.)</span>
+          <span>I confirm I am <b>18 or older</b>. (Under 18? Ask a parent to sign up for the Junior Creators track.)</span>
         </label>
       )}
     </>
@@ -494,7 +494,7 @@ const LEGAL = {
       ['Draft notice', `${APP_NAME} is currently a school project. This policy is a working draft and must be reviewed by a qualified professional before the service is offered to the public.`],
       ['We never sell your information', 'We never sell, rent or trade your personal information, including your email address, to anyone. We only use it to run your Marketcraft account.'],
       ['No marketing emails', 'We don\'t send newsletters, promotions or any marketing emails. The only emails you will ever get are the sign-in ones you ask for: a link to verify your email address and, if you request it, a password reset link. These are sent by Google Firebase, the service that runs our sign-in.'],
-      ['What we collect', 'Your name, email address and chosen role; a parent/guardian email for Kid Entrepreneur accounts; lesson progress, quiz results, badges, streaks and certificates; the practice videos, links, ideas and written strategies you submit; and, only for a junior medal request, a postal address that is deleted once the medal is sent.'],
+      ['What we collect', 'Your name, email address and chosen role; a parent/guardian email for Junior Creators accounts; lesson progress, quiz results, badges, streaks and certificates; the practice videos, links, ideas and written strategies you submit; and, only for a junior medal request, a postal address that is deleted once the medal is sent.'],
       ['How sign-in works', 'Accounts are managed by Google Firebase Authentication. We never see or store your password.'],
       ['AI processing', 'To give feedback, your written strategy, optional script and a few still frames from your uploaded video are sent to our AI provider (Anthropic) for evaluation. They are not used to publish anything.'],
       ['Creator AI pictures', 'If you tick "Add a free AI picture" in Creator, your picture description (not your name or account) is sent to the free Pollinations image service to draw the picture. Leave it off if you prefer.'],

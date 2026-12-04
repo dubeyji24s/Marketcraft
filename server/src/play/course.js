@@ -31,7 +31,7 @@ export const QUIZ = {
     { id: 'goal', q: 'What would you love to do?', options: [['sell', 'Sell something I make', 'ideas', 'money'], ['service', 'Offer a service (like pet-sitting)', 'heart', 'customers'], ['fundraise', 'Raise money for school or a charity', 'gift', 'local'], ['learn', 'Just learn how marketing works', 'learn', null]] },
     { id: 'level', q: 'Have you ever sold anything?', options: [['starter', 'Not yet', 'leaf'], ['growing', 'A few times', 'rocket'], ['advanced', 'I have a little business', 'crown']] },
     { id: 'interests', q: 'What sounds most fun? Pick up to 3.', multi: 3, options: [['video', 'Making videos', 'studio'], ['brand', 'Designing posters & logos', 'palette'], ['local', 'Selling at fairs & markets', 'tent'], ['money', 'Money & prices', 'coins'], ['social', 'Posting online (with a parent)', 'phone'], ['customers', 'Making customers happy', 'heart']] },
-    { id: 'format', q: 'How do you like to learn?', options: [['shorts', 'Watch shorts', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['read', 'Read & explore', 'learn']] },
+    { id: 'format', q: 'How do you like to learn?', options: [['shorts', 'Watch animated shorts', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['listen', 'Listen to audio', 'interviews'], ['read', 'Read & explore', 'learn']] },
     { id: 'minutes', q: 'How long each day?', options: [[15, '15 minutes', 'zap'], [30, '30 minutes', 'flame']] },
   ],
   owner: [
@@ -39,7 +39,7 @@ export const QUIZ = {
     { id: 'level', q: 'Where are you now?', options: [['starter', 'Just starting out', 'leaf'], ['growing', 'Some regular customers', 'rocket'], ['advanced', 'Established, ready to grow', 'crown']] },
     { id: 'goal', q: 'Your #1 goal right now?', options: [['customers', 'Get more customers', 'users', 'local'], ['loyal', 'Keep customers coming back', 'heart', 'customers'], ['profit', 'Better prices & profit', 'coins', 'money'], ['online', 'Get found online', 'search', 'online'], ['brand', 'Build a stronger brand', 'palette', 'brand']] },
     { id: 'interests', q: 'What else should we focus on? Pick up to 3.', multi: 3, options: [['social', 'Social media', 'phone'], ['video', 'Video & photos', 'studio'], ['local', 'Local & events', 'tent'], ['online', 'Online selling', 'package'], ['data', 'Numbers & testing', 'chart'], ['rules', 'Staying legal & honest', 'scale']] },
-    { id: 'format', q: 'How do you prefer to learn?', options: [['shorts', 'Quick shorts', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['read', 'In-depth reading', 'learn']] },
+    { id: 'format', q: 'How do you prefer to learn?', options: [['shorts', 'Explainer shorts', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['listen', 'Audio walkthroughs', 'interviews'], ['read', 'In-depth reading', 'learn']] },
     { id: 'minutes', q: 'Time per day?', options: [[15, '15 minutes', 'zap'], [30, '30 minutes', 'flame']] },
   ],
   pro: [
@@ -47,7 +47,7 @@ export const QUIZ = {
     { id: 'level', q: 'Marketing experience?', options: [['starter', 'Under 1 year', 'leaf'], ['growing', '1–3 years', 'rocket'], ['advanced', '3+ years', 'crown']] },
     { id: 'goal', q: 'What do you most want to sharpen?', options: [['strategy', 'Strategy & planning', 'compass', 'money'], ['measure', 'Measurement & testing', 'chart', 'data'], ['creative', 'Creative & content', 'palette', 'video'], ['compliance', 'Compliance & trust', 'scale', 'rules']] },
     { id: 'interests', q: 'Also focus on (up to 3):', multi: 3, options: [['online', 'SEO & conversion', 'search'], ['social', 'Social & content', 'phone'], ['customers', 'Retention & CX', 'heart'], ['local', 'Local & partnerships', 'tent'], ['brand', 'Brand & storytelling', 'palette'], ['data', 'Analytics', 'chart']] },
-    { id: 'format', q: 'Preferred format?', options: [['shorts', 'Shorts first', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['read', 'In-depth reading', 'learn']] },
+    { id: 'format', q: 'Preferred format?', options: [['shorts', 'Masterclass modules', 'studio'], ['swipe', 'Swipe cards', 'phone'], ['listen', 'Audio briefings', 'interviews'], ['read', 'In-depth reading', 'learn']] },
     { id: 'minutes', q: 'Daily time budget?', options: [[15, '15 minutes', 'zap'], [30, '30 minutes', 'flame']] },
   ],
 };
@@ -154,7 +154,7 @@ export function buildCourse(user, lessons, now = new Date()) {
 /** Estimated minutes for a day's session in the learner's chosen format. */
 export function sessionMinutes(profile, lesson, dayNumber) {
   const est = lesson.estimatedMinutes ?? 8;
-  const lessonMin = profile.format === 'read' ? est : Math.max(3, Math.round(est * 0.45));
+  const lessonMin = profile.format === 'read' || profile.format === 'listen' ? Math.round(est * (profile.format === 'listen' ? 0.8 : 1)) : Math.max(3, Math.round(est * 0.45));
   const short = 3;
   const decide = 3;
   const review = dayNumber > 1 ? 2 : 0;

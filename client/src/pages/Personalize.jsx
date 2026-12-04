@@ -7,13 +7,14 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
 import { Icon, IconTile, TONE_ORDER } from '../components/Icon.jsx';
+import TrackPicker from '../components/TrackPicker.jsx';
 
 const TRACK_INTRO = {
   kid: { title: 'Let\'s build YOUR course!', text: 'Answer 5 quick questions (about 1 minute) and we\'ll design a fun course just for you. A parent can help!' },
   owner: { title: 'Let\'s personalise your course', text: 'Six quick questions (about a minute) so your course fits your business, your goals and your time.' },
   pro: { title: 'Calibrate your course', text: 'Six quick questions (about a minute) to match your experience, focus areas and time budget.' },
 };
-const FORMAT_LABEL = { shorts: 'Shorts first', swipe: 'Swipe cards', read: 'In-depth reading' };
+const FORMAT_LABEL = { shorts: 'Shorts first', swipe: 'Swipe cards', listen: 'Audio walkthroughs', read: 'In-depth reading' };
 const LEVEL_LABEL = { starter: 'Beginner', growing: 'Intermediate', advanced: 'Advanced' };
 
 export default function Personalize() {
@@ -67,6 +68,9 @@ export default function Personalize() {
                 <span key={t} className="hero-pill"><IconTile name={ic} tone={TONE_ORDER[k]} size={28} /> {t}</span>
               ))}
             </div>
+            <h2 style={{ margin: '10px 0 0', fontSize: '1.2rem' }}>Step 1: your track</h2>
+            <TrackPicker onChanged={() => setAnswers({})} />
+            <h2 style={{ margin: '6px 0 0', fontSize: '1.2rem' }}>Step 2: the quick test</h2>
             <button type="button" className="btn btn-primary btn-lg" onClick={() => setStep(0)}>Start the quick test →</button>
           </div>
         )}

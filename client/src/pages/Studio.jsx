@@ -105,7 +105,12 @@ function SubmissionForm({ challenge, onResult, aiEnabled }) {
   const [frames, setFrames] = useState([]);
   const [extracting, setExtracting] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [form, setForm] = useState({ videoUrl: '', explanation: '', transcript: '', channel: challenge.channel });
+  // a storyboard sent from the Ad Storyboard builder pre-fills the script (once)
+  const [form, setForm] = useState(() => {
+    let transcript = '';
+    try { transcript = localStorage.getItem('mc-storyboard-script') || ''; localStorage.removeItem('mc-storyboard-script'); } catch { /* ignore */ }
+    return { videoUrl: '', explanation: '', transcript, channel: challenge.channel };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const inputRef = useRef(null);
@@ -288,7 +293,7 @@ export function ChallengeView() {
   if (loading || !data || rubric.loading) return <Loading />;
   const { challenge, attempts } = data;
   const rd = rubric.data ?? { rubrics: { standard: { criteria: [], points: 25 } }, passThreshold: 85, distinctionThreshold: 95, aiEnabled: false };
-  const rb = rd.rubrics[challenge.kind === 'ambassador' ? 'ambassador' : 'standard'] ?? rd.rubrics.standard;
+  const rb = rd.rubrics[challenge.kind === 'ambassador' ? 'ambassador' : rd.trackKey ?? 'standard'] ?? rd.rubrics.standard;
   const r = { ...rd, rubric: rb.criteria, pointsPerCriterion: rb.points };
 
   function onResult(res) {

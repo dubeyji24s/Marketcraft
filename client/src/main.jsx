@@ -23,6 +23,10 @@ import Review from './pages/Review.jsx';
 import Short from './pages/Short.jsx';
 import Personalize from './pages/Personalize.jsx';
 import Course from './pages/Course.jsx';
+import Listen from './pages/Listen.jsx';
+import MedalClub from './pages/MedalClub.jsx';
+import Storyboard from './pages/Storyboard.jsx';
+import Toolkit from './pages/Toolkit.jsx';
 
 function AdminOnly({ children }) {
   const user = useAuth((s) => s.user);
@@ -68,6 +72,10 @@ function App() {
           <Route path="ideas" element={<Ideas />} />
           <Route path="review" element={<Review />} />
           <Route path="learn/:id/short" element={<Short />} />
+          <Route path="learn/:id/listen" element={<Listen />} />
+          <Route path="medals" element={<MedalClub />} />
+          <Route path="storyboard" element={<Storyboard />} />
+          <Route path="toolkit" element={<Toolkit />} />
           <Route path="personalize" element={<Personalize />} />
           <Route path="course" element={<Course />} />
           <Route path="interviews" element={<Interviews />} />

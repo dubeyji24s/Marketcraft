@@ -108,9 +108,9 @@ export function MiniMarkdown({ text }) {
 }
 
 export const ROLE_INFO = {
-  kid: { label: 'Kid Entrepreneur', emoji: '🧃', blurb: 'Under 18? Learn with a parent\'s account: lemonade stands, crafts, school fairs and more!' },
-  adult: { label: 'Adult Business Owner', emoji: '🏪', blurb: 'Grow your shop or side hustle without a big ad budget.' },
-  professional: { label: 'Professional', emoji: '📈', blurb: 'Sharpen DTC strategy, measurement and creative.' },
+  kid: { label: 'Junior Creators', emoji: '🧃', tier: 'Tier 1 · Kids & teens', blurb: 'Under 18, with a parent\'s account: animated shorts, storyboards, challenges and a real medal to win.' },
+  adult: { label: 'Growth Accelerator', emoji: '🏪', tier: 'Tier 2 · Some experience', blurb: 'Clear, fast learning paths: explainer shorts, audio walkthroughs, strategy builders and budget tools.' },
+  professional: { label: 'Executive Pro', emoji: '📈', tier: 'Tier 3 · Experienced owners & pros', blurb: 'Masterclasses, ROI modelling, conversion planners, case studies and executive certificates.' },
 };
 
 export const CHANNEL_INFO = {

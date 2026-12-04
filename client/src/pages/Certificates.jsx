@@ -31,7 +31,7 @@ export function CertificateList() {
               <div className="certificate-wrap" style={{ padding: 4, marginBottom: 12 }}><Certificate cert={c} /></div>
               <div className="row spread">
                 <b>{c.badge}</b>
-                <span className={`chip ${c.tier === 'Distinction' ? 'chip-brand' : 'chip-success'}`}>{c.tier === 'Distinction' ? '🏆' : '🏅'} {c.tier} · {c.score}%</span>
+                <span className={`chip ${c.tier === 'Distinction' ? 'chip-brand' : 'chip-success'}`}>{c.tier}{c.score != null ? ` · ${c.score}%` : ''}</span>
               </div>
               <p className="muted small" style={{ margin: '6px 0 0' }}>{c.challengeTitle}</p>
             </Link>

@@ -141,26 +141,43 @@ test('junior medal: needs 1,000 unique views, a parent-confirmed address, admin 
   assert.equal((await adult('POST', `/showcase/${vid}/view`)).body.views, 1);
 
   const shipping = { recipientName: 'Sam Parent', line1: '1 Main St', city: 'Springfield', postalCode: '12345', country: 'USA' };
-  const early = await kid('POST', '/showcase/medal/claim', { showcaseId: vid, source: 'marketcraft', parentConfirm: true, shipping });
-  assert.equal(early.status, 400, 'not enough views yet');
+  // Showcase video below 1,000 views can't be submitted as verified
+  const early = await kid('POST', '/showcase/medal/submit', { source: 'marketcraft', showcaseId: vid });
+  assert.equal(early.status, 400);
   assert.match(early.body.error, /1 of 1000/);
-  assert.equal((await adult('POST', '/showcase/medal/claim', { showcaseId: vid, source: 'marketcraft', parentConfirm: true, shipping })).status, 403, 'juniors only');
+  assert.equal((await adult('POST', '/showcase/medal/submit', { source: 'external', url: 'https://youtu.be/x', views: 5000 })).status, 403, 'juniors only');
 
-  await db.update('showcase', vid, { viewers: Array.from({ length: 1000 }, (_, i) => `viewer-${i}`) });
-  assert.equal((await kid('POST', '/showcase/medal/claim', { showcaseId: vid, source: 'marketcraft', shipping })).status, 400, 'parent must confirm');
-  const claim = await kid('POST', '/showcase/medal/claim', { showcaseId: vid, source: 'marketcraft', parentConfirm: true, shipping });
-  assert.equal(claim.status, 201);
-  assert.equal(claim.body.claim.shipTo.line1, undefined, 'learner view never echoes the full address');
-  assert.equal((await kid('POST', '/showcase/medal/claim', { showcaseId: vid, source: 'marketcraft', parentConfirm: true, shipping })).status, 409);
-
+  // external link: submitted -> admin verifies -> parent claims -> admin ships
+  const sub = await kid('POST', '/showcase/medal/submit', { source: 'external', url: 'https://www.youtube.com/watch?v=abc', platform: 'YouTube', views: 1200 });
+  assert.equal(sub.status, 201);
+  assert.equal(sub.body.submission.status, 'submitted');
+  const id = sub.body.submission.id;
+  assert.equal((await kid('POST', `/showcase/medal/claim/${id}`, { parentConfirm: true, shipping })).status, 400, 'cannot claim before verification');
   assert.equal((await adult('GET', '/showcase/medal/claims')).status, 403);
+  // admin counts fewer views than claimed -> "below", learner can resubmit
+  const low = await admin('POST', `/showcase/medal/claims/${id}`, { status: 'verified', verifiedViews: 640 });
+  assert.equal(low.body.claim.status, 'below');
+  const sub2 = await kid('POST', '/showcase/medal/submit', { source: 'external', url: 'https://www.youtube.com/watch?v=abc', views: 1500 });
+  assert.equal(sub2.status, 201);
+  const ver = await admin('POST', `/showcase/medal/claims/${sub2.body.submission.id}`, { status: 'verified', verifiedViews: 1500 });
+  assert.equal(ver.body.claim.status, 'verified');
+  assert.equal((await admin('POST', `/showcase/medal/claims/${sub2.body.submission.id}`, { status: 'verified', verifiedViews: 1500 })).status, 400, 'no double verification');
+  const status = await kid('GET', '/showcase/medal/status');
+  assert.ok(status.body.milestones.every((m) => m.reached), 'all milestones reached at 1,500 verified views');
+  assert.equal((await kid('POST', `/showcase/medal/claim/${sub2.body.submission.id}`, { shipping })).status, 400, 'parent must confirm');
+  const claim = await kid('POST', `/showcase/medal/claim/${sub2.body.submission.id}`, { parentConfirm: true, shipping });
+  assert.equal(claim.status, 200);
+  assert.equal(claim.body.claim.status, 'claimed');
+  assert.equal(claim.body.claim.shipTo.line1, undefined, 'learner view never echoes the full address');
   const list = await admin('GET', '/showcase/medal/claims');
-  assert.equal(list.body.claims[0].shipTo.line1, '1 Main St', 'admin sees the address to post the medal');
-  const shipped = await admin('POST', `/showcase/medal/claims/${claim.body.claim.id}`, { status: 'shipped' });
+  assert.equal(list.body.claims.find((c) => c.status === 'claimed').shipTo.line1, '1 Main St', 'admin sees the address to post the medal');
+  const shipped = await admin('POST', `/showcase/medal/claims/${sub2.body.submission.id}`, { status: 'shipped' });
   assert.equal(shipped.body.claim.shipTo, null, 'address deleted after shipping');
-  assert.equal(db.get('medals', claim.body.claim.id).shipping, null);
-  const me = await kid('GET', '/showcase/medal/status');
-  assert.equal(me.body.claim.status, 'shipped');
+  assert.equal(db.get('medals', sub2.body.submission.id).shipping, null);
+  assert.equal((await kid('POST', '/showcase/medal/submit', { source: 'external', url: 'https://youtu.be/y', views: 9000 })).status, 409, 'one medal per junior');
+
+  // in-app views verify automatically
+  await db.update('showcase', vid, { viewers: Array.from({ length: 1000 }, (_, i) => `viewer-${i}`) });
   const dash = await kid('GET', '/studio/dashboard');
   assert.ok(dash.body.user.badges.includes('medal'));
 });
@@ -259,4 +276,54 @@ test('course API: personalise, then today shows Day 1 and steps can be marked', 
   const t = await kid('GET', '/play/today');
   assert.equal(t.body.personalized, true);
   assert.equal(t.body.course.current.day, 1);
+});
+
+test('tiers: grown-ups switch Growth <-> Executive; juniors stay junior; rubric follows the track', async () => {
+  const adult = await adultClient('tier-adult');
+  const sw = await adult('PATCH', '/auth/track', { role: 'professional' });
+  assert.equal(sw.status, 200);
+  assert.equal(sw.body.user.role, 'professional');
+  assert.equal(sw.body.user.roleLabel, 'Executive Pro');
+  assert.equal((await adult('GET', '/studio/rubric')).body.trackKey, 'executive');
+  assert.equal((await adult('GET', '/studio/rubric')).body.rubrics.executive.criteria.length, 5);
+  assert.equal((await adult('PATCH', '/auth/track', { role: 'kid' })).status, 400, 'cannot switch into the junior track');
+  const kid = await kidClient('tier-kid');
+  assert.equal((await kid('PATCH', '/auth/track', { role: 'adult' })).status, 403, 'kids stay on the junior track');
+  assert.equal((await kid('GET', '/studio/rubric')).body.trackKey, 'junior');
+});
+
+test('storyboards: private CRUD, validation, XP once when all 5 checks pass', async () => {
+  const kid = await kidClient('sb-kid');
+  const other = await adultClient('sb-adult');
+  const scenes = [
+    { id: 'a', type: 'hook', say: 'Thirsty?', show: 'Sun', visual: 'sparkles', seconds: 3 },
+    { id: 'b', type: 'product', say: 'Fresh lemonade!', show: 'Pouring', visual: 'camera', seconds: 5 },
+    { id: 'c', type: 'cta', say: 'Come by Saturday', show: 'Sign', visual: 'megaphone', seconds: 3 },
+  ];
+  const c = await kid('POST', '/play/storyboards', { title: 'Lemon ad', length: 30, scenes: [] });
+  assert.equal(c.status, 201);
+  const id = c.body.storyboard.id;
+  assert.equal((await kid('PUT', `/play/storyboards/${id}`, { title: 'x', length: 45, scenes })).status, 400, 'length is 30 or 60');
+  assert.equal((await kid('PUT', `/play/storyboards/${id}`, { title: 'x', length: 30, scenes: [{ ...scenes[0], type: 'explosion' }] })).status, 400);
+  const good = await kid('PUT', `/play/storyboards/${id}`, { title: 'Lemon ad', length: 30, scenes });
+  assert.equal(good.body.xpEarned, 20);
+  assert.ok(good.body.newBadges.some((b) => b.key === 'storyboarder'));
+  assert.equal((await kid('PUT', `/play/storyboards/${id}`, { title: 'Lemon ad', length: 30, scenes })).body.xpEarned, 0, 'once');
+  assert.equal((await other('PUT', `/play/storyboards/${id}`, { title: 'hack', length: 30, scenes })).status, 404);
+  assert.equal((await other('GET', '/play/storyboards')).body.storyboards.length, 0);
+  assert.equal(rules.storyboardScore({ length: 30, scenes: [{ type: 'product', say: 'hi there', seconds: 40 }] }), 2, 'product shown + has words; no hook, no CTA, too long');
+});
+
+test('finishing the course issues a track-designed Certificate of Completion', async () => {
+  const { issueCourseCertificate } = await import('../src/routes/play.js');
+  const pro = await adultClient('cert-pro');
+  await pro('PATCH', '/auth/track', { role: 'professional' });
+  const user = db.find('users', (u) => u.firebaseUid === 'cert-pro');
+  const cert = await issueCourseCertificate(user, { total: 36 });
+  assert.equal(cert.kind, 'course');
+  assert.equal(cert.track, 'executive');
+  assert.match(cert.challengeTitle, /Executive Pro/);
+  assert.equal(await issueCourseCertificate(user, { total: 36 }), null, 'only one course certificate');
+  const list = await pro('GET', '/studio/certificates');
+  assert.ok(list.body.certificates.some((c) => c.kind === 'course'));
 });

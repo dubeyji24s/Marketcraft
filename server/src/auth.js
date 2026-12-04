@@ -8,9 +8,9 @@ import { db } from './db.js';
 
 export const ROLES = ['kid', 'adult', 'professional'];
 export const ROLE_LABELS = {
-  kid: 'Kid Entrepreneur',
-  adult: 'Adult Business Owner',
-  professional: 'Professional',
+  kid: 'Junior Creator',
+  adult: 'Growth Accelerator',
+  professional: 'Executive Pro',
   admin: 'Admin',
 };
 

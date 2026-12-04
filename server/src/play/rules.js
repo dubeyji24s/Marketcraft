@@ -151,6 +151,21 @@ export function flashbackPicks(lessons, seed, n = 3) {
     .map((x) => x.q);
 }
 
+// ---- ad storyboards -------------------------------------------------------------------------
+export const SCENE_TYPES = ['hook', 'problem', 'product', 'proof', 'offer', 'cta'];
+/** Number of storyboard checks passed (0-5): hook first, product shown, CTA last, fits the length, every scene has words. */
+export function storyboardScore(sb) {
+  const s = sb.scenes ?? [];
+  const total = s.reduce((a, x) => a + Number(x.seconds || 0), 0);
+  return [
+    s[0]?.type === 'hook',
+    s.some((x) => x.type === 'product'),
+    s[s.length - 1]?.type === 'cta',
+    total > 0 && total <= sb.length,
+    s.length > 0 && s.every((x) => String(x.say ?? '').trim().length >= 3),
+  ].filter(Boolean).length;
+}
+
 // ---- junior medal ------------------------------------------------------------------------
 export const MEDAL_VIEWS = 1000;
 export const MEDAL_STATUSES = ['requested', 'approved', 'shipped', 'declined'];

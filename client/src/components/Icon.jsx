@@ -5,7 +5,7 @@ import {
   Brain, Bot, GraduationCap, Rocket, Smartphone, Target, Store, TrendingUp, Sparkles, Flame, Trophy,
   Megaphone, Palette, PiggyBank, Camera, Star, Mail, Search, CalendarDays, Users, PenLine, Leaf, Package,
   Scale, BarChart3, Tent, Lock, Puzzle, MessageCircleQuestion, RotateCcw, Zap, Medal, Gift, Heart, Eye,
-  Map, Wrench, ListChecks, Repeat, Crown, Coins, Image, Share2, Wand2, Gauge, Compass, Volume2, VolumeX, X, ChevronDown, Check,
+  Map, Wrench, ListChecks, Repeat, Crown, Coins, Image, Share2, Wand2, Gauge, Compass, Volume2, VolumeX, X, ChevronDown, Check, GripVertical,
 } from 'lucide-react';
 
 export const ICONS = {
@@ -17,7 +17,7 @@ export const ICONS = {
   leaf: Leaf, package: Package, scale: Scale, chart: BarChart3, tent: Tent, lock: Lock, puzzle: Puzzle,
   question: MessageCircleQuestion, review: RotateCcw, zap: Zap, medal: Medal, gift: Gift, heart: Heart, eye: Eye,
   map: Map, shield: ShieldCheck, tool: Wrench, checklist: ListChecks, repeat: Repeat, crown: Crown, coins: Coins, image: Image,
-  share: Share2, wand: Wand2, gauge: Gauge, compass: Compass, volume: Volume2, mute: VolumeX, close: X, down: ChevronDown, check: Check,
+  share: Share2, wand: Wand2, gauge: Gauge, compass: Compass, volume: Volume2, mute: VolumeX, close: X, down: ChevronDown, check: Check, grip: GripVertical,
 };
 
 // Gradient pairs: vivid but balanced, readable white icon on every one.

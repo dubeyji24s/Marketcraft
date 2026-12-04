@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
 import { ErrorBox, ROLE_INFO } from '../components/common.jsx';
+import TrackPicker from '../components/TrackPicker.jsx';
 
 export default function Settings() {
   const { user, updateName, resetPassword, logout } = useAuth();
@@ -43,6 +44,13 @@ export default function Settings() {
         <h1>Account settings</h1>
         <p className="muted">Manage your profile and sign-in.</p>
       </header>
+      {user.role !== 'admin' && (
+        <section className="card">
+          <h2>Your track</h2>
+          <p className="muted small">Your track sets the look, the course, the tools and how the AI coach scores you.</p>
+          <TrackPicker />
+        </section>
+      )}
 
       <form className="card" onSubmit={saveName}>
         <h2>Profile</h2>

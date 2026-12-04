@@ -5,11 +5,14 @@ import DATA from './data.json';
 import { runStarter } from '@starter';
 import { checkRelevance, checkRequest, docText } from '@guard';
 import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '@course';
+import { storyboardScore, SCENE_TYPES } from '@play';
 import { applyActivity, todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, MEDAL_VIEWS, dayKey, flashbackPicks } from '@play';
 
-const KEY = 'mc-preview-db-v10';
+const KEY = 'mc-preview-db-v11';
+const trackOf = (role) => (role === 'kid' ? 'junior' : role === 'professional' || role === 'admin' ? 'executive' : 'growth');
+const TRACK_NAMES = { junior: 'Junior Creators', growth: 'Growth Accelerator', executive: 'Executive Pro' };
 const AI_OFF = 'This AI feature needs the full Marketcraft app. Everything else in this preview works.';
-const ROLE_LABELS = { kid: 'Kid Entrepreneur', adult: 'Adult Business Owner', professional: 'Professional', admin: 'Admin' };
+const ROLE_LABELS = { kid: 'Junior Creator', adult: 'Growth Accelerator', professional: 'Executive Pro', admin: 'Admin' };
 const id = () => Math.random().toString(36).slice(2, 12);
 const now = () => new Date().toISOString();
 const code = (n) => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -157,9 +160,11 @@ const SIGNALS = {
   value: ['benefit', 'save', 'unique', 'only', 'better', 'free', 'discount', 'why', 'problem', 'solve', 'buy', 'order'],
   visual: ['video', 'show', 'close-up', 'lighting', 'caption', 'text', 'color', 'sign', 'flyer', 'demo', 'thumbnail', 'background'],
   brand: ['#ad', 'ambassador', 'disclose', 'partner', 'brand', 'honest', 'official', 'link'],
+  results: ['roi', 'kpi', 'conversion', 'budget', 'metric', 'target', '%', 'cost per', 'revenue', 'measure', 'test', 'cac', 'margin'],
 };
-function evaluate(challenge, sub) {
-  const rubric = DATA.rubrics[challenge.kind === 'ambassador' ? 'ambassador' : 'standard'];
+const rubricKey = (challenge, role) => (challenge?.kind === 'ambassador' ? 'ambassador' : role === 'kid' ? 'junior' : role === 'professional' ? 'executive' : 'standard');
+function evaluate(challenge, sub, role) {
+  const rubric = DATA.rubrics[rubricKey(challenge, role)];
   const text = `${sub.explanation} ${sub.transcript ?? ''}`.toLowerCase();
   const words = text.split(/\s+/).filter(Boolean).length;
   const scale = rubric.points / 25;
@@ -252,6 +257,14 @@ on('POST', '/auth/session', (_, body) => {
   db().session = user.id;
   return { user: pub(user) };
 });
+on('PATCH', '/auth/track', (_, body) => {
+  const u = need();
+  if (!['adult', 'professional'].includes(body.role)) fail(400, 'Choose Growth Accelerator or Executive Pro.');
+  if (!['adult', 'professional'].includes(u.role)) fail(403, u.role === 'kid' ? 'Junior Creators accounts stay on the Junior track. A parent can open a grown-up account separately.' : 'Admins keep the admin role.');
+  u.role = body.role;
+  if (u.personal) u.personal = { ...u.personal, track: body.role === 'professional' ? 'pro' : 'owner' };
+  return { user: pub(u) };
+});
 on('PATCH', '/auth/profile', (_, body) => { const u = need(); if (!body.name || body.name.trim().length < 2) fail(400, 'Please enter a name of 2-60 characters.'); u.name = body.name.trim(); return { user: pub(u) }; });
 
 // lessons
@@ -308,7 +321,7 @@ on('PATCH', '/interviews/:id', ({ id: iid }, body) => { needAdmin(); const i = d
 on('DELETE', '/interviews/:id', ({ id: iid }) => { needAdmin(); db().interviews = db().interviews.filter((x) => x.id !== iid); return { ok: true }; });
 
 // studio
-on('GET', '/studio/rubric', () => ({ rubrics: DATA.rubrics, passThreshold: DATA.passThreshold, distinctionThreshold: DATA.distinctionThreshold, aiEnabled: false }));
+on('GET', '/studio/rubric', () => ({ rubrics: DATA.rubrics, trackKey: rubricKey(null, me()?.role), passThreshold: DATA.passThreshold, distinctionThreshold: DATA.distinctionThreshold, aiEnabled: false }));
 on('GET', '/studio/dashboard', () => {
   const u = need();
   const subs = db().submissions.filter((s) => s.userId === u.id);
@@ -358,7 +371,7 @@ on('POST', '/studio/submissions', (_, body) => {
   if (c.kind === 'ambassador' && !db().brief.description) fail(409, 'The company brief has not been filled in yet. Ask an admin to complete it.');
   const frames = f.frames ? JSON.parse(f.frames) : [];
   const previous = db().submissions.filter((s) => s.userId === u.id && s.challengeId === c.id);
-  const evaluation = evaluate(c, { explanation: f.explanation, transcript: f.transcript, frameCount: frames.length });
+  const evaluation = evaluate(c, { explanation: f.explanation, transcript: f.transcript, frameCount: frames.length }, u.role);
   const sub = { id: id(), createdAt: now(), userId: u.id, challengeId: c.id, challengeTitle: c.title, attempt: previous.length + 1, channel: f.channel, explanation: f.explanation, transcript: f.transcript, videoUrl: f.videoUrl || null, videoBlob: hasFile ? blobUrl(file) : null, frameCount: frames.length, evaluation };
   db().submissions.push(sub);
   let certificate = null;
@@ -376,7 +389,7 @@ on('POST', '/studio/submissions', (_, body) => {
       if (evaluation.percent > existing.score) Object.assign(existing, { tier, score: evaluation.percent, issuedAt: now() });
       certificate = existing;
     } else {
-      certificate = { id: id(), userId: u.id, recipientName: u.name, challengeId: c.id, challengeTitle: c.title, kind: c.kind ?? 'practice', badge: c.certificateBadge, color: c.color, tier, score: evaluation.percent, issuedAt: now(), verifyCode: code(10) };
+      certificate = { id: id(), userId: u.id, recipientName: u.name, challengeId: c.id, challengeTitle: c.title, kind: c.kind ?? 'practice', badge: c.certificateBadge, color: c.color, tier, score: evaluation.percent, issuedAt: now(), verifyCode: code(10), track: trackOf(u.role) };
       db().certificates.push(certificate);
     }
   }
@@ -439,6 +452,11 @@ on('GET', '/ambassador/roster', () => {
 
 // ---- play: today, swipe lessons, Idea Board ------------------------------------------
 const lessonVisibleToRole = (u) => (l) => l.published && (u.role === 'admin' || !l.audiences || l.audiences.includes(u.role));
+function courseCertificate(u, c) {
+  if (db().certificates.some((x) => x.userId === u.id && x.kind === 'course')) return;
+  const track = trackOf(u.role);
+  db().certificates.push({ id: id(), userId: u.id, recipientName: u.name, challengeId: null, challengeTitle: `${TRACK_NAMES[track]}: Low-Cost Direct-to-Consumer Marketing`, kind: 'course', badge: 'Course Graduate', color: '#d4af37', tier: 'Completed', score: null, days: c.total, issuedAt: now(), verifyCode: code(10), track });
+}
 function courseFor(u) {
   const lessons = db().lessons.filter(lessonVisibleToRole(u)).filter((l) => l.slug).map((l) => ({ id: l.id, slug: l.slug, title: l.title, estimatedMinutes: l.estimatedMinutes, hasScenario: Boolean(DATA.scenarios?.[l.slug]) }));
   let c = buildCourse(u, lessons);
@@ -448,6 +466,7 @@ function courseFor(u) {
     Object.assign(u, patch);
     c = buildCourse(u, lessons);
     reward(u, 25 * (c.done - before), c.finished ? ['course-complete'] : []);
+    if (c.finished) courseCertificate(u, c);
   }
   return c;
 }
@@ -590,45 +609,94 @@ on('POST', '/showcase/:id/view', ({ id: sid }) => {
   if (it.visibility === 'community' && it.status === 'approved' && it.userId !== u.id && !it.viewers.includes(u.id)) it.viewers.push(u.id);
   return { views: it.viewers.length };
 });
+const MILESTONES = [100, 250, 500, 1000];
 const medalOut = (m, admin) => m && {
-  ...m, shipping: undefined, userId: undefined,
-  showcaseTitle: db().showcase.find((x) => x.id === m.showcaseId)?.title ?? null,
-  shipTo: admin ? m.shipping : m.shipping ? { city: m.shipping.city, country: m.shipping.country } : null,
+  id: m.id, status: m.status, source: m.source, platform: m.platform ?? null, showcaseId: m.showcaseId ?? null,
+  showcaseTitle: m.showcaseId ? db().showcase.find((x) => x.id === m.showcaseId)?.title ?? null : null,
+  externalUrl: m.externalUrl ?? null, views: m.views, verifiedViews: m.verifiedViews ?? null, note: m.note ?? null,
+  createdAt: m.createdAt, verifiedAt: m.verifiedAt ?? null, shippedAt: m.shippedAt ?? null,
+  shipTo: admin ? m.shipping ?? null : m.shipping ? { city: m.shipping.city, country: m.shipping.country } : null,
   ...(admin ? { learner: db().users.find((x) => x.id === m.userId)?.name, contactEmail: db().users.find((x) => x.id === m.userId)?.email } : {}),
 };
-const myMedal = (u) => (db().medals ?? []).filter((m) => m.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+const myMedals = (u) => (db().medals ?? []).filter((m) => m.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 on('GET', '/showcase/medal/status', () => {
   const u = need();
   const videos = db().showcase.filter((i) => i.userId === u.id && i.visibility === 'community' && i.status === 'approved').map((i) => ({ id: i.id, title: i.title, views: i.viewers?.length ?? 0 })).sort((a, b) => b.views - a.views);
-  return { junior: u.role === 'kid', threshold: MEDAL_VIEWS, videos, claim: medalOut(myMedal(u)) };
+  const subs = myMedals(u);
+  const best = Math.max(0, videos[0]?.views ?? 0, ...subs.filter((m) => m.status !== 'declined').map((m) => m.verifiedViews ?? 0));
+  const claimed = subs.find((m) => ['claimed', 'shipped'].includes(m.status));
+  return { junior: u.role === 'kid', threshold: MEDAL_VIEWS, milestones: MILESTONES.map((n) => ({ views: n, reached: best >= n })), bestVerifiedViews: best, videos, submissions: subs.map((m) => medalOut(m)), claim: medalOut(claimed ?? subs[0] ?? null) };
 });
-on('POST', '/showcase/medal/claim', (_, b) => {
+on('POST', '/showcase/medal/submit', (_, b) => {
   const u = need();
-  if (u.role !== 'kid') fail(403, 'The medal is for junior (kid) accounts.');
-  const cur = myMedal(u);
-  if (cur && cur.status !== 'declined') fail(409, 'You already have a medal request. Check its status below.');
+  if (u.role !== 'kid') fail(403, 'The Medal Club is for Junior Creators accounts.');
+  const subs = myMedals(u);
+  if (subs.some((m) => ['claimed', 'shipped'].includes(m.status))) fail(409, 'You already earned your medal. Amazing work!');
+  if (subs.some((m) => ['submitted', 'verified'].includes(m.status))) fail(409, 'You already have a video in the Medal Club. Check its status below.');
+  db().medals ??= [];
+  if (b.source === 'marketcraft') {
+    const it = db().showcase.find((x) => x.id === b.showcaseId && x.userId === u.id) ?? fail(404, 'Choose one of your own Showcase videos.');
+    const views = it.viewers?.length ?? 0;
+    if (views < MEDAL_VIEWS) fail(400, `This video has ${views} of ${MEDAL_VIEWS} views so far. Keep sharing!`);
+    const m = { id: id(), createdAt: now(), userId: u.id, source: 'marketcraft', showcaseId: it.id, views, verifiedViews: views, verifiedAt: now(), status: 'verified', shipping: null };
+    db().medals.push(m);
+    return { submission: medalOut(m), newBadges: reward(u, 100, ['medal']) };
+  }
+  if (!/^https:\/\//.test(b.url ?? '')) fail(400, 'Paste the full https:// link to your video.');
+  if (!(Number(b.views) > 0)) fail(400, 'How many views does it have right now?');
+  const m = { id: id(), createdAt: now(), userId: u.id, source: 'external', externalUrl: b.url, platform: b.platform || null, views: Number(b.views), verifiedViews: null, status: 'submitted', shipping: null };
+  db().medals.push(m);
+  return { submission: medalOut(m) };
+});
+on('POST', '/showcase/medal/claim/:id', ({ id: mid }, b) => {
+  const u = need();
+  const m = (db().medals ?? []).find((x) => x.id === mid && x.userId === u.id) ?? fail(404, 'Submission not found.');
+  if (m.status !== 'verified') fail(400, 'Your video is still being checked. You can claim once it\'s verified.');
   if (b.parentConfirm !== true) fail(400, 'A parent or guardian must confirm the address.');
-  const it = db().showcase.find((x) => x.id === b.showcaseId && x.userId === u.id) ?? fail(404, 'Choose one of your own Showcase videos.');
   const sh = b.shipping ?? {};
   for (const [k, label] of [['recipientName', 'the parent or guardian\'s name'], ['line1', 'the street address'], ['city', 'the city or town'], ['postalCode', 'the postal or ZIP code'], ['country', 'the country']]) if (!String(sh[k] ?? '').trim()) fail(400, `Enter ${label}.`);
-  const views = it.viewers?.length ?? 0;
-  if (b.source === 'marketcraft' && views < MEDAL_VIEWS) fail(400, `This video has ${views} of ${MEDAL_VIEWS} views so far. Keep sharing!`);
-  if (b.source === 'external' && (!/^https:\/\//.test(b.externalUrl ?? '') || Number(b.externalViews) < MEDAL_VIEWS)) fail(400, `Paste the https:// link and a view count of at least ${MEDAL_VIEWS}.`);
-  const m = { id: id(), createdAt: now(), userId: u.id, showcaseId: it.id, source: b.source, views: b.source === 'external' ? Number(b.externalViews) : views, externalUrl: b.source === 'external' ? b.externalUrl : null, shipping: sh, status: 'requested', note: null };
-  (db().medals ??= []).push(m);
+  Object.assign(m, { shipping: sh, status: 'claimed', claimedAt: now() });
   return { claim: medalOut(m) };
 });
 on('GET', '/showcase/medal/claims', () => { needAdmin(); return { threshold: MEDAL_VIEWS, claims: [...(db().medals ?? [])].reverse().map((m) => medalOut(m, true)) }; });
 on('POST', '/showcase/medal/claims/:id', ({ id: mid }, b) => {
   needAdmin();
-  const m = (db().medals ?? []).find((x) => x.id === mid) ?? fail(404, 'Claim not found.');
-  m.status = b.status;
+  const m = (db().medals ?? []).find((x) => x.id === mid) ?? fail(404, 'Submission not found.');
+  const was = m.status;
   if (b.note) m.note = b.note;
-  if (b.status === 'shipped') m.shippedAt = now();
-  if (b.status === 'shipped' || b.status === 'declined') m.shipping = null;
-  if (b.status === 'approved' || b.status === 'shipped') { const owner = db().users.find((x) => x.id === m.userId); if (owner) reward(owner, 100, ['medal']); }
+  if (b.status === 'verified') {
+    if (!['submitted', 'below'].includes(was)) fail(400, 'Only submitted videos can be verified.');
+    const v = b.verifiedViews ?? m.views ?? 0;
+    Object.assign(m, { verifiedViews: v, verifiedAt: now(), status: v >= MEDAL_VIEWS ? 'verified' : 'below' });
+    if (m.status === 'below' && !b.note) m.note = `We counted ${v} views. Keep sharing and submit again when you pass ${MEDAL_VIEWS}!`;
+    if (m.status === 'verified') { const o = db().users.find((x) => x.id === m.userId); if (o) reward(o, 100, ['medal']); }
+  } else if (b.status === 'shipped') {
+    if (was !== 'claimed') fail(400, 'Only claimed medals can be marked shipped.');
+    Object.assign(m, { status: 'shipped', shippedAt: now(), shipping: null });
+  } else Object.assign(m, { status: 'declined', shipping: null });
   return { claim: medalOut(m, true) };
 });
+
+// ---- storyboards ----
+on('GET', '/play/storyboards', () => { const u = need(); return { storyboards: (db().storyboards ?? []).filter((x) => x.userId === u.id) }; });
+function cleanBoard(b) {
+  const t = (v, n) => String(v ?? '').trim().slice(0, n);
+  return { title: t(b.title, 80), product: t(b.product, 80), length: b.length === 60 ? 60 : 30, scenes: (b.scenes ?? []).slice(0, 10).filter((x) => SCENE_TYPES.includes(x.type)).map((x) => ({ id: t(x.id, 12), type: x.type, say: t(x.say, 160), show: t(x.show, 160), visual: t(x.visual, 20), seconds: Math.max(1, Math.min(20, Number(x.seconds) || 1)) })) };
+}
+on('POST', '/play/storyboards', (_, b) => { const u = need(); const sb = { id: id(), createdAt: now(), updatedAt: now(), userId: u.id, rewarded: false, ...cleanBoard(b) }; (db().storyboards ??= []).unshift(sb); return { storyboard: sb }; });
+on('PUT', '/play/storyboards/:id', ({ id: sid }, b) => {
+  const u = need();
+  const sb = (db().storyboards ?? []).find((x) => x.id === sid && x.userId === u.id) ?? fail(404, 'Storyboard not found.');
+  Object.assign(sb, cleanBoard(b), { updatedAt: now() });
+  if (!sb.rewarded && storyboardScore(sb) === 5) {
+    sb.rewarded = true;
+    const newBadges = reward(u, 20, ['storyboarder']);
+    const play = activity(u, 'storyboard');
+    return { storyboard: sb, xpEarned: 20, newBadges: [...newBadges, ...play.newBadges], play };
+  }
+  return { storyboard: sb, xpEarned: 0, newBadges: [] };
+});
+on('DELETE', '/play/storyboards/:id', ({ id: sid }) => { const u = need(); db().storyboards = (db().storyboards ?? []).filter((x) => !(x.id === sid && x.userId === u.id)); return { ok: true }; });
 
 on('GET', '/showcase', (_p, _b, qs) => {
   const u = need();

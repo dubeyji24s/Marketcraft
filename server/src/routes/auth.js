@@ -44,7 +44,7 @@ const ProfileSchema = z
         ctx.addIssue({ code: 'custom', path: ['parentAccount'], message: 'Learners under 18 must use a parent\'s account, and the parent must give consent.' });
       }
     } else if (d.adultConfirmed !== true) {
-      ctx.addIssue({ code: 'custom', path: ['adultConfirmed'], message: 'Please confirm you are 18 or older. Under 18? Ask a parent to sign up as a Kid Entrepreneur.' });
+      ctx.addIssue({ code: 'custom', path: ['adultConfirmed'], message: 'Please confirm you are 18 or older. Under 18? Ask a parent to sign up for the Junior Creators track.' });
     }
   });
 
@@ -129,6 +129,21 @@ router.patch('/profile', async (req, res) => {
   const parsed = z.object({ name: z.string().trim().min(2).max(60) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Please enter a name of 2-60 characters.' });
   const user = await db.update('users', req.user.id, { name: parsed.data.name });
+  res.json({ user: publicUser(user) });
+});
+
+// Track selection for grown-up accounts: Growth Accelerator (adult) <-> Executive Pro (professional).
+// The Junior Creators track is only for parent-run kid accounts, so it can't be switched into or out of here.
+router.patch('/track', async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Please log in to continue.' });
+  const parsed = z.object({ role: z.enum(['adult', 'professional']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose Growth Accelerator or Executive Pro.' });
+  if (!['adult', 'professional'].includes(req.user.role)) {
+    return res.status(403).json({ error: req.user.role === 'kid' ? 'Junior Creators accounts stay on the Junior track. A parent can open a grown-up account separately.' : 'Admins keep the admin role.' });
+  }
+  const role = parsed.data.role;
+  const personal = req.user.personal ? { ...req.user.personal, track: role === 'professional' ? 'pro' : 'owner' } : req.user.personal;
+  const user = await db.update('users', req.user.id, { role, personal });
   res.json({ user: publicUser(user) });
 });
 

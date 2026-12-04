@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { reward, activity } from '../progress.js';
-import { todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, dayKey, flashbackPicks } from '../play/rules.js';
+import { todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, dayKey, flashbackPicks, SCENE_TYPES, storyboardScore } from '../play/rules.js';
 import { SCENARIOS } from '../lessons-scenarios.js';
+import { verifyCode, trackOf } from './studio.js';
 import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '../play/course.js';
 
 const router = Router();
@@ -37,7 +38,30 @@ export async function courseFor(user) {
 }
 async function rewardDays(user, course, newlyDone) {
   if (newlyDone <= 0) return [];
+  if (course.finished) await issueCourseCertificate(user, course);
   return reward(user, { xp: 25 * newlyDone, badges: course.finished ? ['course-complete'] : [] });
+}
+
+const TRACK_NAMES = { junior: 'Junior Creators', growth: 'Growth Accelerator', executive: 'Executive Pro' };
+/** Certificate of Completion for the whole personalised course, designed for the learner's track. */
+export async function issueCourseCertificate(user, course) {
+  if (db.find('certificates', (c) => c.userId === user.id && c.kind === 'course')) return null;
+  const track = trackOf(user.role);
+  return db.insert('certificates', {
+    userId: user.id,
+    recipientName: user.name,
+    challengeId: null,
+    challengeTitle: `${TRACK_NAMES[track]}: Low-Cost Direct-to-Consumer Marketing`,
+    kind: 'course',
+    badge: 'Course Graduate',
+    color: track === 'executive' ? '#d4af37' : track === 'junior' ? '#ff7aa8' : '#2dd4bf',
+    tier: 'Completed',
+    score: null,
+    days: course.total,
+    issuedAt: new Date().toISOString(),
+    verifyCode: verifyCode(),
+    track,
+  });
 }
 
 // ---- personalisation test + course ---------------------------------------------------------
@@ -145,6 +169,57 @@ router.post('/review/done', async (req, res) => {
   res.json({ xpEarned: 10, newBadges: [...newBadges, ...play.newBadges], play });
 });
 
+const ideaLimiter = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => req.user.id, message: { error: 'Slow down a little — your work is saved.' } });
+
+// ---- drag-and-drop ad storyboards ------------------------------------------------------------
+const SceneSchema = z.object({
+  id: z.string().min(1).max(12),
+  type: z.enum(SCENE_TYPES),
+  say: z.string().trim().max(160).optional().default(''),
+  show: z.string().trim().max(160).optional().default(''),
+  visual: z.string().max(20).optional().default('camera'),
+  seconds: z.coerce.number().int().min(1).max(20),
+});
+const StoryboardSchema = z.object({
+  title: z.string().trim().max(80).optional().default(''),
+  product: z.string().trim().max(80).optional().default(''),
+  length: z.union([z.literal(30), z.literal(60)]).default(30),
+  scenes: z.array(SceneSchema).max(10).default([]),
+});
+router.get('/storyboards', (req, res) => {
+  res.json({ storyboards: db.all('storyboards', (s) => s.userId === req.user.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+});
+router.post('/storyboards', ideaLimiter, async (req, res) => {
+  if (db.all('storyboards', (s) => s.userId === req.user.id).length >= 20) return res.status(400).json({ error: 'You can keep up to 20 storyboards. Delete one to start another.' });
+  const parsed = StoryboardSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  res.status(201).json({ storyboard: await db.insert('storyboards', { ...parsed.data, userId: req.user.id, rewarded: false }) });
+});
+router.put('/storyboards/:id', ideaLimiter, async (req, res) => {
+  const sb = db.get('storyboards', req.params.id);
+  if (!sb || sb.userId !== req.user.id) return res.status(404).json({ error: 'Storyboard not found.' });
+  const parsed = StoryboardSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  let saved = await db.update('storyboards', sb.id, parsed.data);
+  let xpEarned = 0;
+  let newBadges = [];
+  let play = null;
+  if (!saved.rewarded && storyboardScore(saved) === 5) {
+    saved = await db.update('storyboards', sb.id, { rewarded: true });
+    xpEarned = 20;
+    newBadges = await reward(req.user, { xp: 20, badges: ['storyboarder'] });
+    play = await activity(req.user, 'storyboard');
+    newBadges = [...newBadges, ...play.newBadges];
+  }
+  res.json({ storyboard: saved, xpEarned, newBadges, play });
+});
+router.delete('/storyboards/:id', async (req, res) => {
+  const sb = db.get('storyboards', req.params.id);
+  if (!sb || sb.userId !== req.user.id) return res.status(404).json({ error: 'Storyboard not found.' });
+  await db.remove('storyboards', sb.id);
+  res.json({ ok: true });
+});
+
 // ---- Idea Board ---------------------------------------------------------------------------
 const text = (max) => z.string().trim().max(max).optional().default('');
 const IdeaSchema = z.object({
@@ -168,7 +243,6 @@ const IdeaSchema = z.object({
 });
 
 const ideaOut = (i) => ({ ...i, progress: ideaProgress(i) });
-const ideaLimiter = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => req.user.id, message: { error: 'Slow down a little — your work is saved.' } });
 
 router.get('/ideas', (req, res) => {
   const ideas = db.all('ideas', (i) => i.userId === req.user.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

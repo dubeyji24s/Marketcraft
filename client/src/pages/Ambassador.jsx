@@ -29,7 +29,7 @@ function Locked({ s }) {
         <div className="card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '3rem' }} aria-hidden>🔞</div>
           <h2>The Ambassador Program is for ages 18+</h2>
-          <p className="muted">Great job getting certified! Ambassadors must be adults. If you're under 18, a parent can sign up with their own account as a Kid Entrepreneur and you can take part together.</p>
+          <p className="muted">Great job getting certified! Ambassadors must be adults. If you're under 18, a parent can sign up with their own account for the Junior Creators track and you can take part together.</p>
         </div>
         <HowItWorks />
       </div>

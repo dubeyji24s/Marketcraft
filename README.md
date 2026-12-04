@@ -129,6 +129,22 @@ Learners post their own marketing videos (upload or link) in **Showcase**. Video
 
 The Learn page has a **30-day plan**: 36 staff lessons in 5 themed weeks (Foundations → Words, pictures & video → Get found & plan ahead → Trust & happy customers → Grow & protect), about one a day. Kid accounts skip five adult-only lessons (for example ad budgets and email lists), so they get 31. The order lives in `client/src/lib/monthPlan.js`, and `server/test/lessons.test.js` checks that every lesson is in the plan.
 
+## Three tracks
+
+| | Tier 1: **Junior Creators** (kids & teens, parent account) | Tier 2: **Growth Accelerator** (some experience) | Tier 3: **Executive Pro** (experienced owners & pros) |
+|---|---|---|---|
+| Look | Vibrant, playful, gamified | Clean, modern teal/indigo | Luxury black & gold, serif headings |
+| Video | Animated shorts that pause for tap-to-answer questions | Explainer shorts | Masterclass modules with a metrics slide |
+| Audio | Short audio breakdowns | Step-by-step audio walkthroughs | Full executive audio briefings |
+| Tools | Drag-and-drop **Ad Storyboard**, **Medal Club** | **Fast Action Toolkit**: strategy wizard, budget calculator, traffic planner, ad templates | Toolkit led by **ROI & LTV model**, **conversion planner**, **case studies**; KPI breakdown on every lesson |
+| AI coach rubric | Kid-friendly wording (4 × 25) | Standard (4 × 25) | Adds *Measurable Outcome & ROI* (5 × 20) |
+| Certificates | Junior design | Growth design | Black-and-gold executive design |
+
+- **Choosing a track:** the first step of personalization (and Settings) shows all three tiers. Grown-up accounts switch between Growth and Executive (`PATCH /api/auth/track`). Junior is reserved for parent-run kid accounts, and kid accounts stay on it.
+- **Medal Club** (`/app/medals`): submit a Showcase video (verified automatically from unique member views) or a link elsewhere (an admin checks the views) → at 1,000+ verified views an animated trophy appears and a parent can claim the physical medal → admin ships it, and the address is deleted.
+- **Ad Storyboard** (`/app/storyboard`): drag scene blocks (Hook, Problem, Show it, Proof, Offer, Call to action) into a 30/60-second timeline, with live checks. Export the script or send it into a Studio pitch.
+- **Completion certificates:** finishing the personal course issues a Certificate of Completion designed for the learner's track.
+
 ## Personalised course (at least a month for everyone)
 
 - **Quick personalization test** right after signup (`/app/personalize`), with different questions for kids, business owners and professionals: goal, experience, interests, preferred format (shorts / swipe / read) and 15 or 30 minutes a day. It can be retaken anytime.

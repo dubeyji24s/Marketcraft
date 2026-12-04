@@ -8,7 +8,7 @@ import { ErrorBox, Loading } from '../components/common.jsx';
 import { Icon, IconTile, TONE_ORDER } from '../components/Icon.jsx';
 import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
-import { buildShort, speakSlide, SHORT_BEAT } from '../lib/shorts.js';
+import { buildShort, speakSlide, SHORT_BEAT, SHORT_STYLE } from '../lib/shorts.js';
 import { speech, announcePlay } from '../lib/play.js';
 import { previewBeat } from '../lib/beats.js';
 import { trackFor } from '@course';
@@ -28,6 +28,7 @@ export default function Short() {
   const slides = useMemo(() => (data ? buildShort(data.lesson, { track, project }) : []), [data, track, project]);
 
   const [state, setState] = useState('ready'); // ready | playing | paused | done
+  const [quizPick, setQuizPick] = useState(null);
   const [i, setI] = useState(0);
   const [prefs, setPrefs] = useState(loadPrefs);
   const timer = useRef(null);
@@ -48,6 +49,11 @@ export default function Short() {
     if (state !== 'playing' || !slides[i]) return undefined;
     const s = slides[i];
     const next = () => (i + 1 < slides.length ? setI(i + 1) : finish());
+    if (s.kind === 'quiz') {
+      // interactive card: the video waits for the viewer's answer
+      if (prefs.voice && speech.supported) speech.say(speakSlide(s), { rate: track === 'kid' ? 0.95 : 1.02 });
+      return () => clearTimeout(timer.current);
+    }
     if (prefs.voice && speech.supported) {
       const u = new SpeechSynthesisUtterance(speakSlide(s));
       u.rate = track === 'kid' ? 0.95 : 1.02;
@@ -138,7 +144,7 @@ export default function Short() {
         {state === 'ready' && (
           <div className="short-start">
             <IconTile name={slides[0].icon} tone="violet" size={110} className="short-icon" />
-            <span className="swipe-chip">Short · about {Math.round(slides.reduce((a, x) => a + x.seconds, 0) / 10) * 10} sec</span>
+            <span className="swipe-chip">{SHORT_STYLE[track].name} · about {Math.round(slides.reduce((a, x) => a + x.seconds, 0) / 10) * 10} sec</span>
             <h1>{data.lesson.title}</h1>
             <button type="button" className="short-play" onClick={start} aria-label="Play short"><Icon name="zap" size={22} /> Play</button>
             <p className="small" style={{ opacity: 0.8 }}>Tap right to skip · tap left to go back · hold to pause</p>
@@ -147,13 +153,37 @@ export default function Short() {
 
         {(state === 'playing' || state === 'paused') && s && (
           <div className="short-stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerLeave={() => clearTimeout(holdTimer.current)}>
-            <div key={i} className={`short-slide short-${s.kind}`}>
+            <div key={i} className={`short-slide short-k-${s.kind}`}>
               <div className="short-blobs" aria-hidden><span /><span /><span /></div>
               <IconTile name={s.icon} tone={TONE_ORDER[i % TONE_ORDER.length]} size={s.kind === 'intro' ? 110 : 84} className="short-icon" />
               {s.kicker && <span className="short-kicker">{s.kicker}</span>}
+              {s.kind === 'quiz' ? (
+                <div className="short-qbox" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+                  <p className="short-text short-q">{s.text}</p>
+                  {s.options.map((o, k) => {
+                    const st = !quizPick?.result ? (quizPick?.k === k ? 'picked' : '') : k === quizPick.result.answerIndex ? 'best' : k === quizPick.k ? 'wrong' : 'dim';
+                    return (
+                      <button key={k} type="button" className={`practice-option ${st}`} disabled={Boolean(quizPick)} onClick={async () => {
+                        setQuizPick({ k });
+                        speech.stop();
+                        try {
+                          const res = await api.post(`/lessons/${id}/check`, { index: s.quizIndex, answer: k });
+                          setQuizPick({ k, result: res });
+                          if (prefs.voice) speech.say(res.correct ? 'Correct!' : 'Not quite!');
+                        } catch { setQuizPick({ k, result: { correct: false, answerIndex: -1 } }); }
+                        setTimeout(() => { setQuizPick(null); jump(1); }, 1800);
+                      }}>
+                        <span className="practice-letter">{String.fromCharCode(65 + k)}</span><span>{o}</span>
+                      </button>
+                    );
+                  })}
+                  {quizPick?.result && <div className={`practice-result ${quizPick.result.correct ? 'good' : 'bad'}`}><b>{quizPick.result.correct ? 'Correct! 🎉' : 'Not quite. The right answer is highlighted.'}</b></div>}
+                </div>
+              ) : (
               <p className="short-text">
                 {s.text.split(' ').map((w, k) => <Fragment key={k}><span style={{ animationDelay: `${0.12 + k * 0.06}s` }}>{w}</span>{' '}</Fragment>)}
               </p>
+              )}
             </div>
             {state === 'paused' && <div className="short-paused"><Icon name="lock" size={18} /> Paused · let go to play</div>}
           </div>

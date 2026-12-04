@@ -7,6 +7,7 @@ import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
 import { buildPlan } from '../lib/monthPlan.js';
 import { announcePlay } from '../lib/play.js';
+import { kpisForLesson } from '../lib/kpis.js';
 import { Icon, IconTile, TONES, TONE_ORDER, topicIcon } from '../components/Icon.jsx';
 
 const WEEK_ICONS = ['compass', 'studio', 'calendar', 'heart', 'rocket'];
@@ -72,9 +73,9 @@ function ResearchEngine({ onCreated }) {
             <div className="field">
               <label htmlFor="aud">Write for</label>
               <select id="aud" value={audience} onChange={(e) => setAudience(e.target.value)}>
-                <option value="kid">Kid Entrepreneurs</option>
-                <option value="adult">Adult Business Owners</option>
-                <option value="professional">Professionals</option>
+                <option value="kid">Junior Creators</option>
+                <option value="adult">Growth Accelerator</option>
+                <option value="professional">Executive Pro</option>
               </select>
             </div>
           )}
@@ -210,6 +211,7 @@ export function Library() {
 }
 
 export function LessonView() {
+  const isExec = useAuth((s) => s.user?.role === 'professional' || s.user?.role === 'admin');
   const { id } = useParams();
   const { data, error, loading } = useApi(`/lessons/${id}`);
   const refresh = useAuth((s) => s.refresh);
@@ -222,6 +224,7 @@ export function LessonView() {
   if (loading || !data) return <Loading />;
   const { lesson } = data;
   const quiz = lesson.quiz ?? [];
+  const kpis = kpisForLesson(lesson.slug);
 
   async function submitQuiz() {
     setBusy(true);
@@ -249,8 +252,9 @@ export function LessonView() {
           <h1>{lesson.title}</h1>
           <p className="muted" style={{ fontSize: '1.1rem' }}>{lesson.summary}</p>
           <div className="row">
-            <Link className="btn btn-primary" to={`/app/learn/${lesson.id}/cards`}>Swipe version (~{Math.max(2, Math.round(lesson.estimatedMinutes * 0.4))} min)</Link>
-            <span className="small muted">Short cards, quiz taps and read-aloud. Same lesson, faster.</span>
+            <Link className="btn btn-primary" to={`/app/learn/${lesson.id}/short`}><Icon name="studio" size={16} /> Watch the short</Link>
+            <Link className="btn" to={`/app/learn/${lesson.id}/cards`}><Icon name="phone" size={16} /> Swipe (~{Math.max(2, Math.round(lesson.estimatedMinutes * 0.4))} min)</Link>
+            <Link className="btn" to={`/app/learn/${lesson.id}/listen`}><Icon name="interviews" size={16} /> Listen</Link>
           </div>
         </header>
         <div className="card prose">
@@ -269,6 +273,22 @@ export function LessonView() {
             </section>
           ))}
         </div>
+
+        {isExec && kpis.length > 0 && (
+          <div className="card exec-brief">
+            <h2 className="title-with-icon"><IconTile name="chart" tone="amber" size={40} /> Executive breakdown: metrics that matter</h2>
+            <div className="kpi-grid">
+              {kpis.map(([name, formula, why]) => (
+                <div key={name} className="kpi">
+                  <b>{name}</b>
+                  <code>{name.split(' (')[0]} = {formula}</code>
+                  <span className="small muted">{why}</span>
+                </div>
+              ))}
+            </div>
+            <p className="small muted" style={{ margin: '10px 0 0' }}>Model these with the ROI and conversion planners in your <Link to="/app/toolkit">Fast Action Toolkit</Link>.</p>
+          </div>
+        )}
 
         {(lesson.scenario || LESSON_TOOLS[lesson.slug]) && (
           <div className="card practice-card">

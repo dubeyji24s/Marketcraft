@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../lib/useApi.js';
 import { api } from '../lib/api.js';
 import { ErrorBox, CHANNEL_INFO, ConfirmButton } from '../components/common.jsx';
@@ -271,104 +272,22 @@ export function ShowcaseReview() {
 
 // ---- junior medal --------------------------------------------------------------------------
 function MedalPanel() {
-  const { data, reload } = useApi('/showcase/medal/status');
-  const [claiming, setClaiming] = useState(false);
+  const { data } = useApi('/showcase/medal/status');
   if (!data) return null;
-  const { threshold, videos, claim } = data;
-  const best = videos[0];
-  const pct = best ? Math.min(100, Math.round((best.views / threshold) * 100)) : 0;
-  const statusText = {
-    requested: 'Request received! A Marketcraft admin is checking it.',
-    approved: 'Approved! Your medal is being prepared.',
-    shipped: 'Your medal is on its way! (We deleted your address after posting it.)',
-    declined: 'This request wasn\'t approved.',
-  };
+  const pct = Math.min(100, Math.round((data.bestVerifiedViews / data.threshold) * 100));
   return (
     <div className="card medal-card">
       <div className="medal-head">
         <IconTile name="medal" tone="amber" size={52} className="medal-icon" />
         <div>
-          <h3 style={{ margin: 0 }}>Win a real medal!</h3>
-          <p className="small" style={{ margin: '2px 0 0' }}>When one of your marketing videos reaches <b>{threshold.toLocaleString()} views</b>, we'll post you a free Marketcraft Medal.</p>
+          <h3 style={{ margin: 0 }}>Medal Club</h3>
+          <p className="small" style={{ margin: '2px 0 0' }}>Reach <b>{data.threshold.toLocaleString()} views</b> and win a real medal, posted to you for free.</p>
         </div>
       </div>
-      {claim && claim.status !== 'declined' ? (
-        <p className="small" style={{ marginBottom: 0 }}><b>{statusText[claim.status]}</b>{claim.note ? ` Note: ${claim.note}` : ''}</p>
-      ) : (
-        <>
-          {claim?.status === 'declined' && <p className="small">{statusText.declined}{claim.note ? ` Note: ${claim.note}` : ''} You can try again.</p>}
-          {best ? (
-            <>
-              <div className="row spread small" style={{ fontWeight: 700 }}><span className="clamp-1">{best.title}</span><span>{best.views.toLocaleString()} / {threshold.toLocaleString()}</span></div>
-              <div className="progress medal-progress"><span style={{ width: `${pct}%` }} /></div>
-              <p className="small muted" style={{ margin: '6px 0 0' }}>Views count once per Marketcraft member. Got 1,000 views somewhere else (like YouTube)? A parent can ask us to check.</p>
-            </>
-          ) : (
-            <p className="small muted">Share a video with the community (an admin approves it first) to start counting views.</p>
-          )}
-          {videos.length > 0 && (claiming
-            ? <MedalClaimForm videos={videos} threshold={threshold} onDone={() => { setClaiming(false); reload(); }} onCancel={() => setClaiming(false)} />
-            : <button type="button" className="btn btn-sm" style={{ marginTop: 10 }} onClick={() => setClaiming(true)}>{best && best.views >= threshold ? 'Claim my medal' : 'Parent: claim with views from another site'}</button>)}
-        </>
-      )}
+      <div className="progress medal-progress"><span style={{ width: `${pct}%` }} /></div>
+      <p className="small" style={{ margin: '6px 0 10px' }}>{data.bestVerifiedViews.toLocaleString()} / {data.threshold.toLocaleString()} verified views</p>
+      <Link className="btn btn-sm btn-primary" to="/app/medals">Open the Medal Club</Link>
     </div>
-  );
-}
-
-function MedalClaimForm({ videos, threshold, onDone, onCancel }) {
-  const eligible = videos.filter((v) => v.views >= threshold);
-  const [f, setF] = useState({ showcaseId: (eligible[0] ?? videos[0]).id, source: eligible.length ? 'marketcraft' : 'external', externalUrl: '', externalViews: '', parentConfirm: false, recipientName: '', line1: '', line2: '', city: '', region: '', postalCode: '', country: '' });
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const { recipientName, line1, line2, city, region, postalCode, country, externalViews, ...rest } = f;
-      await api.post('/showcase/medal/claim', { ...rest, ...(f.source === 'external' ? { externalViews: Number(externalViews) } : { externalUrl: '' }), shipping: { recipientName, line1, line2, city, region, postalCode, country } });
-      useUI.getState().toast('Medal request sent!', 'success');
-      onDone();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form className="stack medal-form" style={{ '--gap': '10px', marginTop: 12 }} onSubmit={submit}>
-      <p className="small" style={{ margin: 0 }}><b>For a parent or guardian to fill in.</b> We use this address only to post the medal, show it only to the Marketcraft admin, and delete it as soon as the medal is sent.</p>
-      <ErrorBox error={error} />
-      <label className="field"><span>Video</span>
-        <select value={f.showcaseId} onChange={set('showcaseId')}>{videos.map((v) => <option key={v.id} value={v.id}>{v.title} ({v.views} views here)</option>)}</select></label>
-      <div className="segmented" role="radiogroup" aria-label="Where did it get its views?">
-        <button type="button" role="radio" aria-checked={f.source === 'marketcraft'} className="choice" onClick={() => setF({ ...f, source: 'marketcraft' })}><b>On Marketcraft</b></button>
-        <button type="button" role="radio" aria-checked={f.source === 'external'} className="choice" onClick={() => setF({ ...f, source: 'external' })}><b>On another site</b></button>
-      </div>
-      {f.source === 'external' && (
-        <div className="row" style={{ alignItems: 'flex-start' }}>
-          <label className="field" style={{ flex: '2 1 200px' }}><span>Link to the video</span><input type="url" required placeholder="https://…" value={f.externalUrl} onChange={set('externalUrl')} /></label>
-          <label className="field" style={{ flex: '1 1 120px' }}><span>Views</span><input type="number" min={threshold} required value={f.externalViews} onChange={set('externalViews')} /></label>
-        </div>
-      )}
-      <label className="field"><span>Parent or guardian's name</span><input required maxLength={80} autoComplete="name" value={f.recipientName} onChange={set('recipientName')} /></label>
-      <label className="field"><span>Street address</span><input required maxLength={120} autoComplete="address-line1" value={f.line1} onChange={set('line1')} /></label>
-      <label className="field"><span>Apartment, unit (optional)</span><input maxLength={120} autoComplete="address-line2" value={f.line2} onChange={set('line2')} /></label>
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        <label className="field" style={{ flex: '1 1 140px' }}><span>City / town</span><input required maxLength={60} autoComplete="address-level2" value={f.city} onChange={set('city')} /></label>
-        <label className="field" style={{ flex: '1 1 140px' }}><span>State / region</span><input maxLength={60} autoComplete="address-level1" value={f.region} onChange={set('region')} /></label>
-      </div>
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        <label className="field" style={{ flex: '1 1 120px' }}><span>Postal / ZIP code</span><input required maxLength={20} autoComplete="postal-code" value={f.postalCode} onChange={set('postalCode')} /></label>
-        <label className="field" style={{ flex: '1 1 140px' }}><span>Country</span><input required maxLength={60} autoComplete="country-name" value={f.country} onChange={set('country')} /></label>
-      </div>
-      <label className="checkbox"><input type="checkbox" checked={f.parentConfirm} onChange={set('parentConfirm')} /> <span>I'm this child's parent or guardian, and I agree to share this address only so Marketcraft can post the medal.</span></label>
-      <div className="row">
-        <button className="btn btn-primary btn-sm" disabled={busy || !f.parentConfirm}>{busy ? <span className="spinner" /> : 'Send request'}</button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>
-      </div>
-    </form>
   );
 }
 
@@ -377,9 +296,10 @@ export function MedalClaims() {
   const { data, error, reload } = useApi('/showcase/medal/claims');
   const toast = useUI((s) => s.toast);
   const [notes, setNotes] = useState({});
+  const [views, setViews] = useState({});
   async function act(id, status) {
     try {
-      await api.post(`/showcase/medal/claims/${id}`, { status, note: notes[id] ?? '' });
+      await api.post(`/showcase/medal/claims/${id}`, { status, note: notes[id] ?? '', ...(status === 'verified' && views[id] != null ? { verifiedViews: Number(views[id]) } : {}) });
       toast(status === 'shipped' ? 'Marked as shipped. The address has been deleted.' : `Marked ${status}.`, 'success');
       reload();
     } catch (e) {
@@ -390,29 +310,36 @@ export function MedalClaims() {
   const claims = data?.claims ?? [];
   return (
     <div className="card">
-      <h2 className="title-with-icon"><IconTile name="medal" tone="amber" size={38} /> Medal requests ({claims.filter((c) => c.status === 'requested' || c.status === 'approved').length} open)</h2>
-      <p className="muted small">Juniors whose video reached {data?.threshold?.toLocaleString() ?? '1,000'} views. Check the video (and for other sites, the view count at the link), then approve, post the medal, and mark it shipped. Marking shipped or declined deletes the home address.</p>
+      <h2 className="title-with-icon"><IconTile name="medal" tone="amber" size={38} /> Medal Club ({claims.filter((c) => ['submitted', 'claimed', 'requested'].includes(c.status)).length} to act on)</h2>
+      <p className="muted small">1) Open each submitted link and enter the views you count (1,000+ verifies it; fewer tells the family to keep going). 2) When a parent claims a verified medal, post it and mark it shipped. Marking shipped or declined deletes the home address.</p>
       {claims.length === 0 ? <p className="muted">No medal requests yet.</p> : (
         <div className="grid" style={{ '--min': '300px' }}>
           {claims.map((c) => (
             <div key={c.id} className="out-card small">
               <div className="row spread"><b>{c.learner}</b><span className="chip">{c.status}</span></div>
-              <p style={{ margin: '6px 0' }}>Video: {c.showcaseTitle ?? '(deleted)'} · {Number(c.views).toLocaleString()} views {c.source === 'external' ? <>on <a href={c.externalUrl} target="_blank" rel="noopener noreferrer">another site ↗</a> (check it)</> : 'on Marketcraft'}</p>
+              <p style={{ margin: '6px 0' }}>Video: {c.showcaseTitle ?? c.platform ?? 'Link'} · {Number(c.views ?? 0).toLocaleString()} views reported{c.verifiedViews != null ? `, ${Number(c.verifiedViews).toLocaleString()} verified` : ''} {c.source === 'external' ? <>on <a href={c.externalUrl} target="_blank" rel="noopener noreferrer">another site ↗</a> (check it)</> : 'on Marketcraft'}</p>
               {c.shipTo ? (
                 <address style={{ fontStyle: 'normal', whiteSpace: 'pre-line', background: 'var(--surface)', padding: 8, borderRadius: 8 }}>
                   {[c.shipTo.recipientName, c.shipTo.line1, c.shipTo.line2, [c.shipTo.city, c.shipTo.region, c.shipTo.postalCode].filter(Boolean).join(', '), c.shipTo.country].filter(Boolean).join('\n')}
                 </address>
               ) : <p className="muted">Address deleted{c.shippedAt ? ` (shipped ${new Date(c.shippedAt).toLocaleDateString()})` : ''}.</p>}
               {c.contactEmail && <p className="muted" style={{ margin: '6px 0' }}>Parent account: {c.contactEmail}</p>}
-              {(c.status === 'requested' || c.status === 'approved') && (
+              {c.status === 'submitted' && (
                 <>
-                  <input type="text" aria-label="Note" placeholder="Note for the family (optional)" value={notes[c.id] ?? ''} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} style={{ margin: '6px 0' }} />
+                  <label className="field" style={{ margin: '6px 0' }}><span>Views you counted at the link</span>
+                    <input type="number" min="0" value={views[c.id] ?? c.views ?? ''} onChange={(e) => setViews({ ...views, [c.id]: e.target.value })} /></label>
+                  <input type="text" aria-label="Note" placeholder="Note for the family (optional)" value={notes[c.id] ?? ''} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} style={{ margin: '0 0 6px' }} />
                   <div className="row">
-                    {c.status === 'requested' && <button className="btn btn-sm btn-primary" onClick={() => act(c.id, 'approved')}>Approve</button>}
-                    <button className="btn btn-sm" onClick={() => act(c.id, 'shipped')}>Mark shipped</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => act(c.id, 'verified')}>Verify views</button>
                     <button className="btn btn-sm btn-danger" onClick={() => act(c.id, 'declined')}>Decline</button>
                   </div>
                 </>
+              )}
+              {['claimed', 'requested'].includes(c.status) && (
+                <div className="row" style={{ marginTop: 6 }}>
+                  <button className="btn btn-sm btn-primary" onClick={() => act(c.id, 'shipped')}>Mark shipped (deletes address)</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => act(c.id, 'declined')}>Decline</button>
+                </div>
               )}
             </div>
           ))}

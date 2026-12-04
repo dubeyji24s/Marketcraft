@@ -7,7 +7,7 @@ import { db } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { config } from '../config.js';
 import { videoUpload, uploadPath, removeUpload, toEmbedUrl } from '../uploads.js';
-import { evaluateSubmission, RUBRICS } from '../ai/evaluator.js';
+import { evaluateSubmission, RUBRICS, rubricKey } from '../ai/evaluator.js';
 import { getBrief, personalizeChallenge } from '../company.js';
 import { briefToText } from '../ai/ambassadorTools.js';
 import { reward, levelFor, activity } from '../progress.js';
@@ -16,7 +16,9 @@ import { BADGES } from '../seed.js';
 
 const router = Router();
 const upload = videoUpload('submissions');
-const verifyCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 10);
+export const verifyCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 10);
+/** Certificates are designed per track: Junior Creators, Growth Accelerator, Executive Pro. */
+export const trackOf = (role) => (role === 'kid' ? 'junior' : role === 'professional' || role === 'admin' ? 'executive' : 'growth');
 
 // ---- public certificate verification (no login) ----------------------------
 router.get('/certificates/verify/:code', (req, res) => {
@@ -27,8 +29,8 @@ router.get('/certificates/verify/:code', (req, res) => {
 
 router.use(requireAuth);
 
-router.get('/rubric', (_req, res) => {
-  res.json({ rubrics: RUBRICS, passThreshold: config.passThreshold, distinctionThreshold: config.distinctionThreshold, aiEnabled: config.aiEnabled });
+router.get('/rubric', (req, res) => {
+  res.json({ rubrics: RUBRICS, trackKey: rubricKey(null, req.user?.role), passThreshold: config.passThreshold, distinctionThreshold: config.distinctionThreshold, aiEnabled: config.aiEnabled });
 });
 
 // ---- dashboard summary -------------------------------------------------------
@@ -229,6 +231,7 @@ async function issueCertificate(user, challenge, submission, evaluation) {
     submissionId: submission.id,
     issuedAt: new Date().toISOString(),
     verifyCode: verifyCode(),
+    track: trackOf(user.role),
   });
 }
 
