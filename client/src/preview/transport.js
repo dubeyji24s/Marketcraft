@@ -4,11 +4,13 @@
 import DATA from './data.json';
 import { runStarter } from '@starter';
 import { checkRelevance, checkRequest, docText } from '@guard';
+import { PRACTICE_BRANDS, practiceBrand } from '@practice';
+import { connectionPlan } from '@connect';
 import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '@course';
 import { storyboardScore, SCENE_TYPES } from '@play';
 import { applyActivity, todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, MEDAL_VIEWS, dayKey, flashbackPicks } from '@play';
 
-const KEY = 'mc-preview-db-v11';
+const KEY = 'mc-preview-db-v12';
 const trackOf = (role) => (role === 'kid' ? 'junior' : role === 'professional' || role === 'admin' ? 'executive' : 'growth');
 const TRACK_NAMES = { junior: 'Junior Creators', growth: 'Growth Accelerator', executive: 'Executive Pro' };
 const AI_OFF = 'This AI feature needs the full Marketcraft app. Everything else in this preview works.';
@@ -748,23 +750,50 @@ on('POST', '/showcase/:id/review', ({ id: sid }, body) => {
 
 // lab
 const missionCert = (u) => db().certificates.some((c) => c.userId === u.id && c.kind === 'ambassador' && c.score >= DATA.passThreshold);
-const labMode = (u) => (u.role === 'admin' || missionCert(u) ? 'own' : u.ambassador ? 'partner' : null);
-const needLab = () => { const u = need(); if (!labMode(u)) fail(403, 'Join the Ambassador Program to open your Marketing Lab.'); return u; };
+const hasAnyCert = (u) => db().certificates.some((c) => c.userId === u.id && (c.kind === 'course' || (c.score ?? 0) >= DATA.passThreshold));
+const labMode = (u) => (u.role === 'admin' || missionCert(u) ? 'own' : u.ambassador ? 'partner' : hasAnyCert(u) ? 'own' : 'practice');
+const needLab = () => need();
 const partnerBrief = () => ({ ...db().brief, name: db().brief.name || db().brief.displayName });
 const agentStats = { director: [0, 0, 0], guard: [0, 0, 0], copywriter: [0, 0, 0], designer: [0, 0, 0], video: [0, 0, 0] }; // runs, re-used, stopped
 const guardRun = (kind, texts) => { agentStats.guard[0]++; const r = kind === 'request' ? checkRequest(texts.join(' '), partnerBrief()) : checkRelevance(texts, partnerBrief()); if (!r.ok) agentStats.guard[2]++; return r; };
 const BRAND_KEYS = ['name', 'website', 'tagline', 'description', 'products', 'audience', 'keyMessages', 'offers', 'voice', 'dos', 'donts', 'hashtags'];
+on('POST', '/lab/connect', (_, body) => {
+  const u = need();
+  if (labMode(u) !== 'own') fail(403, 'The Connection Coach unlocks when you earn a certificate.');
+  if (!body.name?.trim()) fail(400, 'Give your business a name.');
+  if (!body.what || body.what.trim().length < 3) fail(400, 'Say what it is in a few words.');
+  const track = u.role === 'kid' ? 'kid' : u.role === 'professional' || u.role === 'admin' ? 'pro' : 'owner';
+  return { plan: connectionPlan(body, track) };
+});
+on('POST', '/lab/learn-site', () => { need(); fail(503, 'Reading your website works in the full app (this preview can\'t visit other sites). Describe your business below instead.'); });
+on('POST', '/play/practice-done', (_, body) => {
+  const u = need();
+  const P = { detective: ['detective', 20], launch: ['launcher', 20] }[body.kind] ?? fail(400, 'Unknown activity.');
+  u.practiceDone ??= [];
+  const first = !u.practiceDone.includes(body.kind);
+  let newBadges = [];
+  if (first) { u.practiceDone.push(body.kind); newBadges = reward(u, P[1], [P[0]]); }
+  const play = activity(u, body.kind);
+  return { xpEarned: first ? P[1] : 0, newBadges: [...newBadges, ...play.newBadges], play };
+});
+on('GET', '/play/checklists', () => ({ checklists: need().checklists ?? {} }));
+on('PUT', '/play/checklists/:id', ({ id: cid }, body) => {
+  const u = need();
+  if (!['online', 'offline'].includes(cid)) fail(404, 'Checklist not found.');
+  u.checklists = { ...(u.checklists ?? {}), [cid]: [...new Set((body.done ?? []).map(String))].slice(0, 60) };
+  return { checklists: u.checklists };
+});
 on('GET', '/lab/status', () => {
   const u = need();
   const mission = db().challenges.find((c) => c.kind === 'ambassador');
   const mode = labMode(u);
   const b = partnerBrief();
   const partner = u.ambassador ? { displayName: b.displayName, name: b.name, website: b.website, description: b.description, products: b.products, hashtags: b.hashtags, keyMessages: b.keyMessages, tagline: b.tagline, audience: b.audience, referralLink: ambassadorStatus(u).referralLink } : null;
-  return { unlocked: Boolean(mode), mode, joined: Boolean(u.ambassador), partner, missionId: mission?.id ?? null, passThreshold: DATA.passThreshold, brand: { ...Object.fromEntries(BRAND_KEYS.map((k) => [k, ''])), ...(u.lab?.brand ?? {}) }, tools: DATA.tools, aiEnabled: false };
+  return { unlocked: true, practiceBrands: PRACTICE_BRANDS, mode, joined: Boolean(u.ambassador), partner, missionId: mission?.id ?? null, passThreshold: DATA.passThreshold, brand: { ...Object.fromEntries(BRAND_KEYS.map((k) => [k, ''])), ...(u.lab?.brand ?? {}) }, tools: DATA.tools, aiEnabled: false };
 });
 on('PUT', '/lab/brand', (_, body) => {
   const u = needLab();
-  if (labMode(u) !== 'own') fail(403, 'Your own brand unlocks with the Ambassador certificate. For now, the Lab makes content for the partner website.');
+  if (labMode(u) !== 'own') fail(403, labMode(u) === 'practice' ? 'Practice mode: your own brand unlocks when you earn a certificate.' : 'Your own brand unlocks with the Ambassador certificate. For now, the Lab makes content for the partner website.');
   if (!body.name?.trim()) fail(400, 'Give your brand a name.');
   if (body.website && !/^https?:\/\//.test(body.website)) fail(400, 'Website must be a full link, like https://…');
   const first = !u.lab?.brand?.name;
@@ -781,6 +810,7 @@ on('POST', '/lab/tools/:id', ({ id: toolId }, body) => {
     if (!g.ok) fail(422, g.message);
     return starterRun(u, toolId, body.inputs, b, 'ambassador', ambassadorStatus(u).referralLink, 'lab');
   }
+  if (labMode(u) === 'practice') return starterRun(u, toolId, body.inputs, practiceBrand(String(body.practiceBrand ?? '')), 'own', '', 'lab');
   const brand = u.lab?.brand;
   if (!brand?.name || !brand.description) fail(409, 'Fill in "My brand" first (at least the name and what it does), so the tools know what to market.');
   return starterRun(u, toolId, body.inputs, brand, 'own', brand.website, 'lab');

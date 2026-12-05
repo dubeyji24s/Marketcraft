@@ -27,6 +27,8 @@ import Listen from './pages/Listen.jsx';
 import MedalClub from './pages/MedalClub.jsx';
 import Storyboard from './pages/Storyboard.jsx';
 import Toolkit from './pages/Toolkit.jsx';
+import Detective from './pages/Detective.jsx';
+import Launch from './pages/Launch.jsx';
 
 function AdminOnly({ children }) {
   const user = useAuth((s) => s.user);
@@ -76,6 +78,8 @@ function App() {
           <Route path="medals" element={<MedalClub />} />
           <Route path="storyboard" element={<Storyboard />} />
           <Route path="toolkit" element={<Toolkit />} />
+          <Route path="detective" element={<Detective />} />
+          <Route path="launch" element={<Launch />} />
           <Route path="personalize" element={<Personalize />} />
           <Route path="course" element={<Course />} />
           <Route path="interviews" element={<Interviews />} />

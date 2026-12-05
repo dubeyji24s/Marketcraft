@@ -7,6 +7,9 @@ import { useAuth } from '../store/auth.js';
 import { downloadBlob, downloadText, safeName } from '../lib/download.js';
 import { buildTemplates, TEMPLATE_CATEGORIES } from '../components/templates.js';
 import { DocPreview, renderDoc } from '../components/DesignEditor.jsx';
+import { FRAMEWORKS, SPEAK, GLOSSARY, ONLINE_CHECKLIST, OFFLINE_CHECKLIST, EXEC_EXTRA } from '../lib/proContent.js';
+import { useApi } from '../lib/useApi.js';
+import { api } from '../lib/api.js';
 
 const TOOLS = {
   wizard: { label: 'DTC strategy wizard', icon: 'compass', tone: 'violet', blurb: 'Answer 5 questions, get a 30-day action plan you can download.' },
@@ -16,11 +19,14 @@ const TOOLS = {
   roi: { label: 'ROI & LTV model', icon: 'chart', tone: 'green', blurb: 'Model ROAS, ROI, CAC and lifetime value across three scenarios.' },
   funnel: { label: 'Conversion planner', icon: 'gauge', tone: 'cyan', blurb: 'Find the funnel stage where a small improvement pays the most.' },
   cases: { label: 'Case studies', icon: 'learn', tone: 'orange', blurb: 'Worked examples with the numbers, for practice.' },
+  speak: { label: 'Speak like a marketer', icon: 'interviews', tone: 'pink', blurb: 'Copy frameworks, sentence starters, tone rules and a glossary of pro terms.' },
+  online: { label: 'Online marketing checklist', icon: 'phone', tone: 'blue', blurb: 'Structure, page alignment and sentence starters that attract customers.' },
+  offline: { label: 'Offline & connections checklist', icon: 'tent', tone: 'orange', blurb: 'Experience anchors, habits, loyalty and partnerships that bring people back.' },
   storyboard: { label: 'Ad storyboard', icon: 'studio', tone: 'red', blurb: 'Drag-and-drop planner for 30–60 second video ads.', to: '/app/storyboard' },
 };
 const ORDER = {
-  adult: ['wizard', 'budget', 'traffic', 'templates', 'storyboard', 'roi', 'funnel', 'cases'],
-  professional: ['roi', 'funnel', 'cases', 'wizard', 'traffic', 'budget', 'templates', 'storyboard'],
+  adult: ['wizard', 'speak', 'online', 'offline', 'budget', 'traffic', 'templates', 'storyboard', 'roi', 'funnel', 'cases'],
+  professional: ['roi', 'funnel', 'speak', 'online', 'offline', 'cases', 'wizard', 'traffic', 'budget', 'templates', 'storyboard'],
 };
 const money = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: d, minimumFractionDigits: d }) : '–');
 const num = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: d }) : '–');
@@ -70,6 +76,9 @@ export default function Toolkit() {
         {tool === 'roi' && <Roi />}
         {tool === 'funnel' && <Funnel />}
         {tool === 'cases' && <Cases />}
+        {tool === 'speak' && <Speak exec={exec} />}
+        {tool === 'online' && <Checklist id="online" exec={exec} />}
+        {tool === 'offline' && <Checklist id="offline" exec={exec} />}
       </section>
     </div>
   );
@@ -364,6 +373,67 @@ function Cases() {
             </div>
           )}
         </article>
+      ))}
+    </div>
+  );
+}
+
+// ---- 8. speak like a marketer ------------------------------------------------------------------
+function Speak({ exec }) {
+  const [q, setQ] = useState('');
+  const terms = [...GLOSSARY.growth, ...(exec ? GLOSSARY.executive : [])].filter((t) => !q || `${t.term} ${t.def}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="stack" style={{ '--gap': '16px' }}>
+      <div className="tk-two">
+        <div className="tk-result"><b>Do</b><ul className="tk-list">{SPEAK.do.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        <div className="tk-result"><b>Avoid</b><ul className="tk-list">{SPEAK.avoid.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      </div>
+      <h3 style={{ margin: 0 }}>Copy frameworks</h3>
+      <div className="tk-scenarios">
+        {FRAMEWORKS.map((f) => (
+          <div key={f.name} className="tk-scenario"><b>{f.name}</b><span className="small muted">{f.full} · for {f.use}</span><ul className="tk-list">{f.starters.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        ))}
+      </div>
+      <h3 style={{ margin: 0 }}>Sentence starters</h3>
+      <div className="tk-scenarios">
+        {Object.entries(SPEAK.starters).map(([k, list]) => <div key={k} className="tk-scenario"><b>{k}</b><ul className="tk-list">{list.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
+      </div>
+      <h3 style={{ margin: 0 }}>{exec ? 'Glossary: growth + executive terms' : 'Glossary'}</h3>
+      <input type="text" placeholder="Search terms…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search glossary" />
+      <dl className="glossary">{terms.map((t) => <div key={t.term}><dt>{t.term}</dt><dd>{t.def}</dd></div>)}</dl>
+    </div>
+  );
+}
+
+// ---- 9/10. checklists (progress saved to your account) -------------------------------------------
+function Checklist({ id, exec }) {
+  const { data, setData } = useApi('/play/checklists');
+  const base = id === 'online' ? ONLINE_CHECKLIST : OFFLINE_CHECKLIST;
+  const sections = exec ? [...base, EXEC_EXTRA[id]] : base;
+  const done = new Set(data?.checklists?.[id] ?? []);
+  const total = sections.reduce((a, s2) => a + s2.items.length, 0);
+  async function toggle(itemId) {
+    const next = new Set(done);
+    next.has(itemId) ? next.delete(itemId) : next.add(itemId);
+    setData({ checklists: { ...(data?.checklists ?? {}), [id]: [...next] } });
+    try { await api.put(`/play/checklists/${id}`, { done: [...next] }); } catch { /* keep local state */ }
+  }
+  const text = () => sections.flatMap((s2) => [s2.section, ...s2.items.map((it) => `  [${done.has(it.id) ? 'x' : ' '}] ${it.text}`), '']).join('\n');
+  return (
+    <div className="stack" style={{ '--gap': '14px' }}>
+      <div className="row spread"><b>{done.size} / {total} done</b><button type="button" className="btn btn-sm" onClick={() => downloadText(text(), `${id}-marketing-checklist.txt`)}><Icon name="share" size={14} /> Download</button></div>
+      <div className="progress"><span style={{ width: `${Math.round((done.size / total) * 100)}%` }} /></div>
+      {sections.map((s2) => (
+        <div key={s2.section}>
+          <h3 style={{ margin: '6px 0' }}>{s2.section}</h3>
+          <ul className="check-list">
+            {s2.items.map((it) => (
+              <li key={it.id} className={done.has(it.id) ? 'done' : ''}>
+                <label className="checkbox"><input type="checkbox" checked={done.has(it.id)} onChange={() => toggle(it.id)} /><span>{it.text}{it.tip && <small className="muted check-tip">{it.tip}</small>}</span></label>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
     </div>
   );

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BEAT_STYLES, scheduleBeat, previewBeat } from '../lib/beats.js';
 import { downloadBlob, safeName } from '../lib/download.js';
+import { drawWatermark } from '../lib/watermark.js';
 
 export const FORMATS = {
   vertical: { label: 'Vertical 9:16 (Reels, TikTok, Shorts)', w: 720, h: 1280 },
@@ -166,6 +167,7 @@ function drawScene(ctx, W, H, scene, t, media) {
   }
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
+  drawWatermark(ctx, W, H);
 }
 
 export default function VideoMaker({ brand, onPostToShowcase, initialScenes, guardScenes }) {

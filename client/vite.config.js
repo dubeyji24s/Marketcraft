@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
         '@play': fileURLToPath(new URL('../server/src/play/rules.js', import.meta.url)),
         // personalised course engine (quiz, order, pacing)
         '@course': fileURLToPath(new URL('../server/src/play/course.js', import.meta.url)),
+        '@connect': fileURLToPath(new URL('../server/src/play/connect.js', import.meta.url)),
+        '@practice': fileURLToPath(new URL('../server/src/play/practice.js', import.meta.url)),
       },
     },
     build: preview ? { chunkSizeWarningLimit: 900, outDir: 'dist-preview', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false } : { chunkSizeWarningLimit: 900 },

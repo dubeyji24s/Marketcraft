@@ -59,10 +59,17 @@ test('guard rules: strong, related, ambiguous, off-topic, own business', () => {
   assert.equal(checkRequest('a flyer for my channel about NexaEdits', BRIEF).ok, true, 'naming the partner is fine');
 });
 
-test('Lab: closed → Partner mode on joining → Own mode after the Ambassador certificate', async () => {
+test('Lab: practice mode → Partner mode on joining → Own mode after the Ambassador certificate', async () => {
   const api = client();
   await api('POST', '/auth/session', { idToken: tok({ uid: 'pm1', email: 'pm@x.com' }), profile: { name: 'Pat', role: 'adult', adultConfirmed: true } });
-  assert.equal((await api('GET', '/lab/status')).body.unlocked, false);
+  const practice = (await api('GET', '/lab/status')).body;
+  assert.equal(practice.mode, 'practice', 'everyone can practise before a certificate');
+  assert.ok(practice.practiceBrands.length >= 4);
+  assert.equal((await api('PUT', '/lab/brand', { name: 'x' })).status, 403, 'no own brand in practice mode');
+  const pr = await api('POST', '/lab/tools/social-post', { inputs: { platform: 'Instagram', topic: 'weekend lemonade', goal: 'Build awareness' }, practiceBrand: 'sunny-lemonade' });
+  assert.equal(pr.status, 201);
+  assert.ok(JSON.stringify(pr.body.run.output).includes('Sunny Squeeze'), 'practice tools use the practice brand');
+  assert.equal((await api('POST', '/lab/connect', { name: 'Mine', what: 'my shop', kind: 'products' })).status, 403, 'Connection Coach needs a certificate');
 
   // joining the Ambassador Program opens Partner mode
   const user = db.find('users', (u) => u.firebaseUid === 'pm1');

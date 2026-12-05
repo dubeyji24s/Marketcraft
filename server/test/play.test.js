@@ -327,3 +327,50 @@ test('finishing the course issues a track-designed Certificate of Completion', a
   const list = await pro('GET', '/studio/certificates');
   assert.ok(list.body.certificates.some((c) => c.kind === 'course'));
 });
+
+test('Connection Coach: own mode only, kid plans are connection-only, grown-ups get pitch + checklists', async () => {
+  const { connectionPlan } = await import('../src/play/connect.js');
+  const kidPlan = connectionPlan({ name: 'Lemon Zoom', what: 'lemonade', kind: 'food', launched: false, where: 'local' }, 'kid');
+  assert.equal(kidPlan.connections.length, 3);
+  assert.equal(kidPlan.pitch, undefined, 'juniors get connection ideas only');
+  assert.ok(kidPlan.beforeLaunch.length > 0, 'not launched yet -> pre-launch steps');
+  const pro = connectionPlan({ name: 'Crumb', what: 'sourdough bakery', kind: 'food', launched: true, audience: 'commuters', benefit: 'warm bread before work', where: 'both', site: { title: 'Crumb Bakery', description: '', headings: ['Our bread'] } }, 'pro');
+  assert.equal(pro.pitch.oneLiner, 'For commuters, Crumb is the sourdough bakery: warm bread before work.');
+  assert.ok(pro.connections.some((c) => c.id === 'anchor' && /aquarium/.test(c.why)), 'experience anchor explained');
+  assert.ok(pro.kpis.length && pro.offline.length && pro.online.length && pro.adHooks.length === 3);
+  assert.ok(pro.site.gaps.length >= 2, 'flags missing price / CTA / description');
+
+  const adult = await adultClient('coach-adult');
+  assert.equal((await adult('POST', '/lab/connect', { name: 'X', what: 'my shop', kind: 'products' })).status, 403, 'needs a certificate');
+  const u = db.find('users', (x) => x.firebaseUid === 'coach-adult');
+  await db.insert('certificates', { userId: u.id, kind: 'course', score: null, verifyCode: 'TESTCODE01' });
+  assert.equal((await adult('GET', '/lab/status')).body.mode, 'own', 'a certificate opens own mode');
+  const r = await adult('POST', '/lab/connect', { name: 'Bloom', what: 'hand-poured candles', kind: 'products', launched: true, where: 'online' });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.plan.pitch);
+  assert.equal((await adult('POST', '/lab/connect', { name: 'Bloom', what: 'x', kind: 'spaceship' })).status, 400);
+});
+
+test('website reader refuses private networks and non-https; parses title, description, headings', async () => {
+  const { isPublicAddress, readSite, parseHtml } = await import('../src/siteReader.js');
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.0.5', '172.20.0.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.equal(isPublicAddress(ip), false, ip);
+  assert.equal(isPublicAddress('93.184.216.34'), true);
+  for (const bad of ['http://example.com', 'https://127.0.0.1/', 'https://localhost/', 'https://example.com:8443/', 'ftp://x.com', 'not a url']) {
+    await assert.rejects(readSite(bad), (e) => Boolean(e.publicMessage), bad);
+  }
+  const p = parseHtml('<html><head><title>Crumb &amp; Co</title><meta name="description" content="Warm bread daily"></head><body><h1>Fresh sourdough</h1><h2>Visit us</h2></body></html>');
+  assert.deepEqual(p, { title: 'Crumb & Co', description: 'Warm bread daily', headings: ['Fresh sourdough', 'Visit us'] });
+});
+
+test('practice activities reward once; checklists save per learner', async () => {
+  const kid = await kidClient('practice-kid');
+  const a = await kid('POST', '/play/practice-done', { kind: 'detective' });
+  assert.equal(a.body.xpEarned, 20);
+  assert.ok(a.body.newBadges.some((b) => b.key === 'detective'));
+  assert.equal((await kid('POST', '/play/practice-done', { kind: 'detective' })).body.xpEarned, 0);
+  assert.equal((await kid('POST', '/play/practice-done', { kind: 'hack' })).status, 400);
+  const c = await kid('PUT', '/play/checklists/online', { done: ['o1', 'o4', 'o4'] });
+  assert.deepEqual(c.body.checklists.online, ['o1', 'o4']);
+  assert.equal((await kid('PUT', '/play/checklists/secret', { done: [] })).status, 404);
+  assert.equal((await kid('PUT', '/play/checklists/online', { done: ['<script>'] })).status, 400);
+});

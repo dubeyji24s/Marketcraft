@@ -2,6 +2,7 @@
 // The document is plain JSON (saved to the server); export draws it onto a <canvas>.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob, safeName } from '../lib/download.js';
+import { drawWatermark } from '../lib/watermark.js';
 import { buildTemplates, TEMPLATE_CATEGORIES } from './templates.js';
 
 export const PRESETS = {
@@ -155,6 +156,7 @@ export async function renderDoc(doc, scale = 1) {
     }
     ctx.restore();
   }
+  drawWatermark(ctx, doc.width, doc.height);
   return canvas;
 }
 

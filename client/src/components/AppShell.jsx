@@ -13,6 +13,8 @@ const ITEMS = {
   toolkit: { to: '/app/toolkit', label: 'Toolkit', icon: 'zap' },
   storyboard: { to: '/app/storyboard', label: 'Storyboard', icon: 'image' },
   medals: { to: '/app/medals', label: 'Medal Club', icon: 'medal' },
+  detective: { to: '/app/detective', label: 'Poster Detective', icon: 'search' },
+  launch: { to: '/app/launch', label: 'Launch Sim', icon: 'rocket' },
   ideas: { to: '/app/ideas', label: 'Ideas', icon: 'ideas' },
   interviews: { to: '/app/interviews', label: 'Interviews', icon: 'interviews' },
   studio: { to: '/app/studio', label: 'Studio', icon: 'studio' },
@@ -24,10 +26,10 @@ const ITEMS = {
 };
 // Each track gets its own menu: juniors see creative tools first; grown-ups see the toolkit.
 const MENUS = {
-  kid: ['home', 'course', 'storyboard', 'medals', 'studio', 'showcase', 'ideas', 'library', 'interviews', 'certificates'],
-  adult: ['home', 'course', 'toolkit', 'library', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador', 'lab'],
-  professional: ['home', 'course', 'toolkit', 'library', 'interviews', 'studio', 'ideas', 'showcase', 'certificates', 'ambassador', 'lab'],
-  admin: ['home', 'course', 'toolkit', 'library', 'storyboard', 'medals', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador', 'lab', 'admin'],
+  kid: ['home', 'course', 'detective', 'launch', 'storyboard', 'lab', 'medals', 'studio', 'showcase', 'ideas', 'library', 'interviews', 'certificates'],
+  adult: ['home', 'course', 'launch', 'toolkit', 'lab', 'library', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador'],
+  professional: ['home', 'course', 'launch', 'toolkit', 'lab', 'library', 'interviews', 'studio', 'ideas', 'showcase', 'certificates', 'ambassador'],
+  admin: ['home', 'course', 'launch', 'toolkit', 'lab', 'detective', 'storyboard', 'medals', 'library', 'ideas', 'interviews', 'studio', 'showcase', 'certificates', 'ambassador', 'admin'],
 };
 const NAV = Object.values(ITEMS);
 

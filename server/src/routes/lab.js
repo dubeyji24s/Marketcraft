@@ -1,7 +1,9 @@
 // My Marketing Lab.
 //   Partner mode — opens when a learner joins the Ambassador Program. Every tool works, but
 //                  everything made must promote the partner; the Partner Guard checks it.
-//   Own mode     — unlocked by the Ambassador certificate: market your OWN product/service.
+//   Own mode     — unlocked by a certificate (any track; Ambassador Mission for ambassadors):
+//                  market your OWN product/service, with the Connection Coach.
+//   Practice mode — everyone else: every tool works on made-up practice brands only.
 // All AI work goes through the Director (cache, budget, free fallback, small-model guard).
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -14,6 +16,9 @@ import { getBrief, referralLink } from '../company.js';
 import { reward, activity } from '../progress.js';
 import { runCopy, guard, agentReport } from '../agents/director.js';
 import { docText } from '../agents/guard.js';
+import { PRACTICE_BRANDS, practiceBrand } from '../play/practice.js';
+import { connectionPlan, BUSINESS_KINDS } from '../play/connect.js';
+import { readSite } from '../siteReader.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -26,20 +31,24 @@ function missionCertified(user) {
   return Boolean(mission && db.find('certificates', (c) => c.userId === user.id && c.challengeId === mission.id && c.score >= config.passThreshold));
 }
 
-/** 'own' | 'partner' | null */
+const hasCertificate = (user) => Boolean(db.find('certificates', (c) => c.userId === user.id && (c.kind === 'course' || (c.score ?? 0) >= config.passThreshold)));
+
+/** 'own' | 'partner' | 'practice' */
 export function labMode(user) {
   if (user.role === 'admin' || missionCertified(user)) return 'own';
   if (user.ambassador) return 'partner';
-  return null;
+  if (hasCertificate(user)) return 'own';
+  return 'practice';
 }
 
 function requireLab(req, res, next) {
   req.labMode = labMode(req.user);
-  if (req.labMode) return next();
-  res.status(403).json({ error: 'Join the Ambassador Program to open your Marketing Lab.' });
+  next();
 }
 const requireOwn = (req, res, next) =>
-  req.labMode === 'own' ? next() : res.status(403).json({ error: 'Your own brand unlocks with the Ambassador certificate. For now, the Lab makes content for the partner website.' });
+  req.labMode === 'own'
+    ? next()
+    : res.status(403).json({ error: req.labMode === 'practice' ? 'Practice mode: you can practise on the made-up brands. Your own brand unlocks when you earn a certificate.' : 'Your own brand unlocks with the Ambassador certificate. For now, the Lab makes content for the partner website.' });
 
 /** The partner as seen inside the Lab (real name is used in the content learners publish). */
 function partnerInfo(user) {
@@ -51,8 +60,9 @@ router.get('/status', (req, res) => {
   const mode = labMode(req.user);
   const mission = db.find('challenges', (c) => c.kind === 'ambassador');
   res.json({
-    unlocked: Boolean(mode),
+    unlocked: true,
     mode,
+    practiceBrands: PRACTICE_BRANDS,
     joined: Boolean(req.user.ambassador),
     missionId: mission?.id ?? null,
     passThreshold: config.passThreshold,
@@ -108,6 +118,9 @@ router.post('/tools/:id', requireLab, toolLimiter, async (req, res, next) => {
       const check = await guard({ kind: 'request', texts: Object.values(parsed.data), brief, user: req.user });
       if (!check.ok) return res.status(422).json({ error: check.message, guard: check });
       job = await runCopy({ tool, inputs: parsed.data, brief, user: req.user, referralLink: referralLink(brief, req.user.ambassador?.code), mode: 'ambassador' });
+    } else if (req.labMode === 'practice') {
+      const brand = practiceBrand(String(req.body?.practiceBrand ?? ''));
+      job = await runCopy({ tool, inputs: parsed.data, brief: brand, user: req.user, referralLink: '', mode: 'own' });
     } else {
       const brand = req.user.lab?.brand;
       if (!brand?.name || !brand.description) return res.status(409).json({ error: 'Fill in "My brand" first (at least the name and what it does), so the AI knows what to market.' });
@@ -184,6 +197,39 @@ router.delete('/designs/:id', requireLab, async (req, res) => {
   if (!d || d.userId !== req.user.id) return res.status(404).json({ error: 'Design not found.' });
   await db.remove('designs', d.id);
   res.json({ ok: true });
+});
+
+// ---- Connection Coach (own mode only: after the certificate) ---------------------------------
+const ConnectSchema = z.object({
+  name: z.string().trim().min(1, 'Give your business a name.').max(80),
+  what: z.string().trim().min(3, 'Say what it is in a few words.').max(200),
+  kind: z.enum(Object.keys(BUSINESS_KINDS)),
+  launched: z.boolean().default(false),
+  audience: z.string().trim().max(120).optional().default(''),
+  benefit: z.string().trim().max(160).optional().default(''),
+  where: z.enum(['local', 'online', 'both']).default('both'),
+  site: z.object({ title: z.string().max(300).optional(), description: z.string().max(600).optional(), headings: z.array(z.string().max(200)).max(20).optional() }).optional(),
+});
+const trackOfRole = (role) => (role === 'kid' ? 'kid' : role === 'professional' || role === 'admin' ? 'pro' : 'owner');
+
+router.post('/connect', requireLab, requireOwn, async (req, res) => {
+  const parsed = ConnectSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const plan = connectionPlan(parsed.data, trackOfRole(req.user.role));
+  await db.update('users', req.user.id, { lab: { ...(req.user.lab ?? {}), connect: { input: parsed.data, at: new Date().toISOString() } } });
+  res.json({ plan });
+});
+
+// Learn about the business from its own website (free, no search API): title, description, headings.
+const siteLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 15, keyGenerator: (req) => req.user.id, message: { error: 'Too many website lookups this hour.' } });
+router.post('/learn-site', requireLab, requireOwn, siteLimiter, async (req, res) => {
+  const parsed = z.object({ url: z.string().trim().url('Paste your full website address, like https://…') }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  try {
+    res.json({ site: await readSite(parsed.data.url) });
+  } catch (e) {
+    res.status(422).json({ error: e.publicMessage ?? 'We couldn\'t read that website. You can still describe your business yourself.' });
+  }
 });
 
 export default router;

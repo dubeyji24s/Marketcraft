@@ -171,6 +171,35 @@ router.post('/review/done', async (req, res) => {
 
 const ideaLimiter = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => req.user.id, message: { error: 'Slow down a little — your work is saved.' } });
 
+// ---- practice activities (Poster Detective, Launch Simulator): XP the first time, streak every day ----
+const PRACTICE = { detective: { xp: 20, badge: 'detective' }, launch: { xp: 20, badge: 'launcher' } };
+router.post('/practice-done', async (req, res) => {
+  const kind = String(req.body?.kind ?? '');
+  const p = PRACTICE[kind];
+  if (!p) return res.status(400).json({ error: 'Unknown activity.' });
+  const done = req.user.practiceDone ?? [];
+  const first = !done.includes(kind);
+  let newBadges = [];
+  if (first) {
+    await db.update('users', req.user.id, { practiceDone: [...done, kind] });
+    newBadges = await reward(req.user, { xp: p.xp, badges: [p.badge] });
+  }
+  const play = await activity(req.user, kind);
+  res.json({ xpEarned: first ? p.xp : 0, newBadges: [...newBadges, ...play.newBadges], play });
+});
+
+// ---- checklists (online / offline marketing): progress saved per learner ----
+const CHECKLISTS = ['online', 'offline'];
+router.get('/checklists', (req, res) => res.json({ checklists: req.user.checklists ?? {} }));
+router.put('/checklists/:id', async (req, res) => {
+  if (!CHECKLISTS.includes(req.params.id)) return res.status(404).json({ error: 'Checklist not found.' });
+  const parsed = z.object({ done: z.array(z.string().regex(/^[a-z0-9]{1,8}$/)).max(60) }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid checklist.' });
+  const checklists = { ...(req.user.checklists ?? {}), [req.params.id]: [...new Set(parsed.data.done)] };
+  await db.update('users', req.user.id, { checklists });
+  res.json({ checklists });
+});
+
 // ---- drag-and-drop ad storyboards ------------------------------------------------------------
 const SceneSchema = z.object({
   id: z.string().min(1).max(12),

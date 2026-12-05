@@ -4,6 +4,7 @@
 
 import { topicIcon } from '../components/Icon.jsx';
 import { LESSON_TOOLS } from '../components/LiveTools.jsx';
+import { KID_SORTS, PRO_QUESTIONS, topicFor } from './interactive.js';
 
 const GRADIENTS = [
   ['#7c5cff', '#2bd2ff'],
@@ -57,23 +58,33 @@ function packSentences(list, maxChars) {
  * @param lesson full lesson (with sections, keyTakeaways, actionSteps, quiz without answers)
  * @param {{kid:boolean}} opts
  */
-export function buildDeck(lesson, { kid = false } = {}) {
+export function buildDeck(lesson, { kid = false, pro = false } = {}) {
   const maxChars = kid ? 170 : 260;
   const cards = [];
   cards.push({ type: 'cover', icon: topicIcon(lesson.title, lesson.summary), title: lesson.title, text: plain(lesson.summary), minutes: Math.max(2, Math.round((lesson.estimatedMinutes ?? 6) * (kid ? 0.5 : 0.4))) });
   lesson.sections.forEach((s, si) => {
     const parts = chunk(s.body, maxChars);
     // kids see the first 2 cards of each section; the rest is one tap away
-    const shown = kid ? parts.slice(0, 2) : parts.slice(0, 4);
-    const more = kid ? parts.slice(2) : parts.slice(4);
+    // juniors: one short card per section (max 6 sections), the rest is behind "Tell me more"
+    if (kid && si >= 6) return;
+    const shown = kid ? parts.slice(0, 1) : parts.slice(0, 4);
+    const more = kid ? parts.slice(1) : parts.slice(4);
     // the heading decides the icon first; the card text only if the heading has no match
     shown.forEach((p, pi) => cards.push({ type: 'idea', section: si, heading: s.heading, icon: topicIcon(s.heading, p.text ?? p.items?.join(' ')), part: pi + 1, of: shown.length, ...p, more: pi === shown.length - 1 ? more : [] }));
   });
   // learn by doing: a real decision, then a hands-on tool for some topics
   if (lesson.scenario) cards.push({ type: 'scenario', ...lesson.scenario });
   if (LESSON_TOOLS[lesson.slug]) cards.push({ type: 'tool', tool: LESSON_TOOLS[lesson.slug] });
-  // quick check: one quiz question per card, with instant feedback
-  (lesson.quiz ?? []).forEach((q, qi) => cards.push({ type: 'quiz', index: qi, question: q.question, options: q.options }));
+  const topic = topicFor(lesson.slug);
+  // juniors: a hands-on "Sort it" game instead of number-crunching questions
+  if (kid && KID_SORTS[topic]) cards.push({ type: 'sort', ...KID_SORTS[topic] });
+  // grown-ups: professional launch questions with an expert explanation
+  if (!kid && PRO_QUESTIONS[topic]) PRO_QUESTIONS[topic].slice(0, pro ? 2 : 1).forEach((q) => cards.push({ type: 'pro', ...q }));
+  // quick check: lesson quiz with instant feedback (no maths drills for juniors)
+  (lesson.quiz ?? []).forEach((q, qi) => {
+    if (kid && /\d|\$/.test(`${q.question} ${q.options.join(' ')}`)) return;
+    cards.push({ type: 'quiz', index: qi, question: q.question, options: q.options });
+  });
   const takeaways = (lesson.keyTakeaways ?? []).slice(0, kid ? 4 : 6);
   if (takeaways.length) cards.push({ type: 'recap', items: takeaways });
   const steps = (lesson.actionSteps ?? []).slice(0, 3);
@@ -89,6 +100,8 @@ export function speakText(card) {
     case 'idea': return `${card.heading}. ${card.text ?? card.items.join('. ')}`;
     case 'scenario': return `What would you do? ${card.setup} ${card.options.map((o, i) => `Option ${i + 1}: ${o.text}.`).join(' ')}`;
     case 'tool': return 'Try it yourself: move the sliders or type to see what happens.';
+    case 'sort': return `${card.prompt} Tap each card into the right box.`;
+    case 'pro': return `${card.q} ${card.options.map((o, i) => `Option ${i + 1}: ${o}.`).join(' ')}`;
     case 'quiz': return `${card.question} ${card.options.map((o, i) => `Option ${i + 1}: ${o}.`).join(' ')}`;
     case 'recap': return `Remember: ${card.items.join('. ')}`;
     case 'try': return `Try it: ${card.items.join('. ')}`;

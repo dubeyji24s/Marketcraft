@@ -18,8 +18,8 @@ const EXAMPLES = [
 
 const OCCASION_LABEL = { sale: 'Sale / offer', giveaway: 'Giveaway', event: 'Event', launch: 'Launch / news', hiring: 'Hiring', thanks: 'Thank-you', tip: 'Tip', general: 'General promo' };
 
-export default function Creator({ brand, onEdit, onVideo, canvaConnected, guardRequest, partnerLabel }) {
-  const [prompt, setPrompt] = useState('');
+export default function Creator({ brand, onEdit, onVideo, canvaConnected, guardRequest, partnerLabel, initialPrompt = '' }) {
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [format, setFormat] = useState('auto');
   const [picture, setPicture] = useState(false);
   const [out, setOut] = useState(null);

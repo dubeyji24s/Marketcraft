@@ -238,8 +238,8 @@ test('auth, lessons, fail → retry → pass → certificate', async () => {
   assert.equal(pass.body.certificate.kind, 'ambassador');
   assert.ok((await admin('GET', '/ambassador/roster')).body.ambassadors.some((a) => a.name === 'Ada Owner' && a.missionCertified));
 
-  // ---- Marketing Lab: locked for others, unlocked by the Ambassador certificate ----
-  assert.equal((await other('GET', '/lab/status')).body.unlocked, false);
+  // ---- Marketing Lab: practice mode for others, own mode after the certificate ----
+  assert.equal((await other('GET', '/lab/status')).body.mode, 'practice');
   assert.equal((await other('PUT', '/lab/brand', { name: 'x' })).status, 403);
   const lab = await api('GET', '/lab/status');
   assert.equal(lab.body.unlocked, true);
@@ -258,7 +258,7 @@ test('auth, lessons, fail → retry → pass → certificate', async () => {
   const d = await api('POST', '/lab/designs', { name: 'Promo', doc });
   assert.equal(d.status, 201);
   assert.equal(d.body.design.preset, 'instagram-post');
-  assert.equal((await other('GET', `/lab/designs/${d.body.design.id}`)).status, 403);
+  assert.equal((await other('GET', `/lab/designs/${d.body.design.id}`)).status, 404, 'cannot read another learner\'s design');
   assert.equal((await api('PUT', `/lab/designs/${d.body.design.id}`, { name: 'Promo v2', doc })).body.design.name, 'Promo v2');
   assert.equal((await api('GET', '/lab/designs')).body.designs.length, 1);
   assert.equal((await api('DELETE', `/lab/designs/${d.body.design.id}`)).status, 200);

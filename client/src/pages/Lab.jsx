@@ -17,6 +17,9 @@ import { downloadBlob, downloadText, outputToText, safeName } from '../lib/downl
 import { useUI } from '../store/ui.js';
 import { useAuth } from '../store/auth.js';
 import { Icon, IconTile } from '../components/Icon.jsx';
+import { buildTemplates } from '../components/templates.js';
+import { setPracticeWatermark } from '../lib/watermark.js';
+import ConnectionCoach from '../components/ConnectionCoach.jsx';
 
 const TABS = [
   ['brand', 'star', 'My brand'],
@@ -28,27 +31,29 @@ const TABS = [
   ['team', 'bot', 'AI team'],
 ];
 
-function Locked({ s }) {
+/** Practice mode: every tool works, but only on made-up brands (own brand unlocks with a certificate). */
+function PracticeBrands({ brands, current, onPick }) {
   return (
-    <div className="stack" style={{ '--gap': '22px' }}>
-      <header className="card hero-card">
-        <h1 className="title-with-icon"><IconTile name="lab" tone="cyan" size={44} /> My Marketing Lab</h1>
-        <p className="muted" style={{ margin: 0 }}>Your own marketing studio: AI tools, a design studio and a video maker, all working on <b>your</b> product or service.</p>
-      </header>
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem' }} aria-hidden>🔒</div>
-        <h2>Opens when you join the Ambassador Program</h2>
-        <p className="muted">Pass a Studio challenge at {s.passThreshold}%+, then join the Ambassador Program. Your Lab opens in <b>Partner mode</b> (everything you make promotes the partner website). Earn the Ambassador certificate to unlock <b>your own brand</b>.</p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <Link className="btn btn-primary" to="/app/ambassador">Go to the Ambassador Program</Link>
-          {s.missionId && <Link className="btn" to={`/app/studio/${s.missionId}`}>Ambassador Mission</Link>}
+    <div className="stack" style={{ '--gap': '16px' }}>
+      <div className="card practice-banner">
+        <IconTile name="lab" tone="cyan" size={52} />
+        <div>
+          <h2 style={{ margin: 0 }}>Practice mode</h2>
+          <p className="muted" style={{ margin: '4px 0 0' }}>Every tool is unlocked for practice, using these made-up brands. Exports are stamped "PRACTICE". Earn a certificate (pass a Studio challenge at 85%+ or finish your course) to make things for <b>your own</b> business, with the Connection Coach.</p>
         </div>
       </div>
-      <div className="grid stagger" style={{ '--min': '220px' }}>
-        {[['🧰', 'All 6 AI tools, one screen', 'Persona, posts, scripts, ads, calendar and checker without switching pages.'], ['🎨', 'Design Studio', 'Make posts, stories, flyers and posters, then download PNG or JPG.'], ['🎬', 'Video Maker', 'Scenes, animated text and free, original music. Export a ready-to-post video.'], ['⬇️', 'Download everything', 'Save every draft, design and video to your device.']].map(([i, t, d]) => (
-          <div key={t} className="card"><div style={{ fontSize: '2rem' }} aria-hidden>{i}</div><h3>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
+      <h3 style={{ margin: 0 }}>Pick a practice brand</h3>
+      <div className="practice-brands">
+        {brands.map((b) => (
+          <button key={b.id} type="button" className={`practice-brand ${current === b.id ? 'on' : ''}`} style={{ '--pb': b.color }} onClick={() => onPick(b.id)} aria-pressed={current === b.id}>
+            <span className="practice-brand-emoji" aria-hidden>{b.emoji}</span>
+            <b>{b.name}</b>
+            <small>{b.tagline}</small>
+            <span className="small muted">{b.audience}</span>
+          </button>
         ))}
       </div>
+      <div className="row"><Link className="btn" to="/app/studio">Earn a certificate in the Studio</Link><Link className="btn btn-ghost" to="/app/course">Continue my course</Link></div>
     </div>
   );
 }
@@ -204,7 +209,7 @@ function Toolkit({ s, brandReady, onRun, onHandoff }) {
     setBusy(true);
     setErr(null);
     try {
-      const { run: r } = await api.post(`/lab/tools/${tool.id}`, { inputs: vals });
+      const { run: r } = await api.post(`/lab/tools/${tool.id}`, { inputs: vals, ...(s.practiceBrand ? { practiceBrand: s.practiceBrand } : {}) });
       setResults((rs) => [r, ...rs]);
       onRun?.();
     } catch (e2) {
@@ -447,20 +452,40 @@ export default function Lab() {
     if (c === 'failed') toast('Canva connection did not finish. Please try again.', 'error');
   }, [location.search, toast]);
   const user = useAuth((x) => x.user);
+  const [practiceId, setPracticeId] = useState(() => { try { return localStorage.getItem('mc-practice-brand') || ''; } catch { return ''; } });
+  const pickPractice = (pid) => { setPracticeId(pid); try { localStorage.setItem('mc-practice-brand', pid); } catch { /* ignore */ } toast('Practice brand selected. Try the Creator or Design Studio!', 'success'); };
+  const isPractice = data?.mode === 'practice';
+  useEffect(() => { setPracticeWatermark(isPractice); return () => setPracticeWatermark(false); }, [isPractice]);
+  // "Make one like it" from Poster Detective: open a template for a practice brand in the Design Studio
+  useEffect(() => {
+    if (!data) return;
+    let h = null;
+    try { h = JSON.parse(localStorage.getItem('mc-practice-handoff') || 'null'); localStorage.removeItem('mc-practice-handoff'); } catch { /* ignore */ }
+    if (!h) return;
+    const b = data.practiceBrands?.find((x) => x.id === h.brandId) ?? data.practiceBrands?.[0];
+    if (data.mode === 'practice' && b) setPracticeId(b.id);
+    const brandName = data.mode === 'practice' ? b?.name : data.brand?.name || b?.name;
+    const t = buildTemplates({ brand: brandName, headline: h.headline, body: h.body, cta: h.cta }).find((x) => x.name === h.template) ?? buildTemplates({ brand: brandName })[0];
+    setHandoff({ kind: 'doc', doc: t.doc, name: `${brandName} – ${t.name}` });
+    setTab('design');
+  }, [Boolean(data)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <ErrorBox error={error} />;
   if (loading || !data) return <Loading />;
-  if (!data.unlocked) return <Locked s={data} />;
   const partnerMode = data.mode === 'partner';
+  const practice = data.mode === 'practice';
+  const own = data.mode === 'own';
   const p = data.partner;
-  // In Partner mode every tool works on the partner, not on the learner's own brand
-  const active = partnerMode ? { name: p.name, description: p.description, hashtags: p.hashtags, website: p.referralLink || p.website } : data.brand;
+  const pBrand = practice ? (data.practiceBrands.find((b) => b.id === practiceId) ?? data.practiceBrands[0]) : null;
+  // Partner mode works on the partner; practice mode on a made-up brand; own mode on the learner's brand
+  const active = partnerMode ? { name: p.name, description: p.description, hashtags: p.hashtags, website: p.referralLink || p.website } : practice ? pBrand : data.brand;
   const brandReady = Boolean(active?.name && active?.description);
-  const current = tab ?? (brandReady ? 'creator' : 'brand');
+  const current = tab ?? (practice ? 'brand' : brandReady ? 'creator' : 'brand');
+  const tabs = own ? [...TABS.slice(0, 1), ['connect', 'heart', 'Connection Coach'], ...TABS.slice(1)] : TABS;
   const guards = partnerMode
     ? { doc: (d) => checkRelevance(docText(d), p), scenes: (sc) => checkRelevance(scenesText(sc), p), request: (t) => checkRequest(t, p) }
     : {};
-  const sForTools = { ...data, brand: active };
+  const sForTools = { ...data, brand: active, practiceBrand: pBrand?.id };
 
   async function postToShowcase(file, title) {
     try {
@@ -481,20 +506,22 @@ export default function Lab() {
       <header className="lab-head">
         <div>
           <h1 className="title-with-icon" style={{ margin: 0 }}><IconTile name="lab" tone="cyan" size={44} /> My Marketing Lab</h1>
-          <p className="muted" style={{ margin: 0 }}>{partnerMode ? <>Creating for the <b>{p.displayName}</b>: everything here promotes our partner.</> : brandReady ? <>Marketing <b>{data.brand.name}</b> with every tool in one place.</> : 'Set up your brand, then create posts, designs and videos for it.'}</p>
+          <p className="muted" style={{ margin: 0 }}>{practice ? <>Practice mode: practising on <b>{pBrand.name}</b> (a made-up brand). Your own brand unlocks with a certificate.</> : partnerMode ? <>Creating for the <b>{p.displayName}</b>: everything here promotes our partner.</> : brandReady ? <>Marketing <b>{data.brand.name}</b> with every tool in one place.</> : 'Set up your brand, then create posts, designs and videos for it.'}</p>
         </div>
         {partnerMode && <span className="chip chip-brand"><Icon name="shield" size={14} /> Partner mode · Partner Guard on</span>}
+        {practice && <span className="chip"><Icon name="lock" size={14} /> Practice only · exports stamped PRACTICE</span>}
         {user?.role === 'kid' && <span className="chip"><Icon name="users" size={14} /> A parent approves anything posted publicly</span>}
       </header>
       <div className="tabs lab-tabs" role="tablist">
-        {TABS.map(([k, icon, label]) => (
+        {tabs.map(([k, icon, label]) => (
           <button key={k} role="tab" className="tab" aria-selected={current === k} onClick={() => setTab(k)}><Icon name={icon} size={16} /> {label}</button>
         ))}
       </div>
-      {current === 'brand' && (partnerMode ? <PartnerCard partner={p} missionId={data.missionId} /> : <BrandForm brand={data.brand} onSaved={(b) => { setData({ ...data, brand: b }); setTab('creator'); }} />)}
+      {current === 'brand' && (partnerMode ? <PartnerCard partner={p} missionId={data.missionId} /> : practice ? <PracticeBrands brands={data.practiceBrands} current={pBrand.id} onPick={pickPractice} /> : <BrandForm brand={data.brand} onSaved={(b) => { setData({ ...data, brand: b }); setTab('creator'); }} />)}
+      {current === 'connect' && own && <ConnectionCoach brand={data.brand} onMakeAds={(hooks) => { setHandoff({ kind: 'creator', prompt: hooks[0] }); setTab('creator'); }} />}
       {current === 'team' && <AgentsPanel />}
       {current === 'tools' && <Toolkit s={sForTools} brandReady={brandReady} onHandoff={(h) => { setHandoff(h); setTab(h.kind === 'video' ? 'video' : 'design'); }} />}
-      {current === 'creator' && <Creator brand={active?.name} canvaConnected={canva.data?.connected} guardRequest={guards.request} partnerLabel={partnerMode ? p.displayName : null}
+      {current === 'creator' && <Creator key={handoff?.kind === 'creator' ? handoff.prompt : 'creator'} initialPrompt={handoff?.kind === 'creator' ? `A poster for ${active?.name}: ${handoff.prompt}` : ''} brand={active?.name} canvaConnected={canva.data?.connected} guardRequest={guards.request} partnerLabel={partnerMode ? p.displayName : null}
         onEdit={(doc, name) => { setHandoff({ kind: 'doc', doc, name }); setTab('design'); }}
         onVideo={(scenes) => { setHandoff({ kind: 'video', scenes }); setTab('video'); }} />}
       {current === 'design' && <DesignStudio brand={active} guardDoc={guards.doc} handoff={handoff?.kind === 'design' || handoff?.kind === 'doc' ? handoff : null} clearHandoff={() => setHandoff(null)} canva={canva.data} reloadCanva={canva.reload} />}

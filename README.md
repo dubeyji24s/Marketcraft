@@ -129,6 +129,15 @@ Learners post their own marketing videos (upload or link) in **Showcase**. Video
 
 The Learn page has a **30-day plan**: 36 staff lessons in 5 themed weeks (Foundations → Words, pictures & video → Get found & plan ahead → Trust & happy customers → Grow & protect), about one a day. Kid accounts skip five adult-only lessons (for example ad budgets and email lists), so they get 31. The order lives in `client/src/lib/monthPlan.js`, and `server/test/lessons.test.js` checks that every lesson is in the plan.
 
+## Learn by doing (not a maths class)
+
+- **Practice Lab for everyone** (`/app/lab`): before a certificate, every Lab tool (Creator, AI toolkit, Design Studio, Video Maker) works on six made-up **practice brands** (`server/src/play/practice.js`). Exports are stamped "PRACTICE". Earning any certificate (Studio challenge at 85%+, or finishing the course) unlocks **own mode** for every age.
+- **Poster Detective** (juniors, `/app/detective`): "What do you look for when you buy something?" → tap the clues on real-looking posters → pick the stronger poster → "make one like it" opens that poster in the Practice Lab.
+- **Launch Simulator** (all tracks, `/app/launch`): pick a product and price, split a budget and weekly hours across channels, add connection boosts, run 4 simulated weeks, and read what happened (CAC and ROAS for grown-ups). It's a simple, explainable simulation, not a forecast.
+- **Questions:** juniors get a "Sort it" game instead of number questions (maths-style quiz items are skipped for them). Growth and Executive get professional "launch room" questions with expert reasoning.
+- **Speak like a marketer:** copy frameworks (AIDA, PAS, BAB, FAB, 4 U's), sentence starters, do/avoid rules and a glossary (deeper executive terms for Executive Pro). Also **online** and **offline & connections** checklists, with progress saved per account.
+- **Connection Coach** (own mode, after a certificate): describe your business (and, in the full app, let it read your public website safely) to get connection ideas: experience anchors, habit triggers, rewards, partners, community, story, follow-up. Grown-ups also get a structured pitch, online/offline moves, KPIs and ad hooks that open in the Creator. Juniors get connection ideas only.
+
 ## Three tracks
 
 | | Tier 1: **Junior Creators** (kids & teens, parent account) | Tier 2: **Growth Accelerator** (some experience) | Tier 3: **Executive Pro** (experienced owners & pros) |

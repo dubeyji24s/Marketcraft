@@ -10,7 +10,7 @@ import { useUI } from '../store/ui.js';
 import { buildDeck, cardGradient, speakText } from '../lib/cards.js';
 import { announcePlay, speech } from '../lib/play.js';
 import { Icon, IconTile, TONE_ORDER } from '../components/Icon.jsx';
-import { ScenarioBlock, QuizBlock } from '../components/Practice.jsx';
+import { ScenarioBlock, QuizBlock, SortGame, ProQuestion } from '../components/Practice.jsx';
 import { LiveTool, TOOL_TITLES } from '../components/LiveTools.jsx';
 
 const READ_KEY = 'mc-read-aloud';
@@ -24,7 +24,7 @@ export default function Cards() {
   const navigate = useNavigate();
   const kid = user?.role === 'kid';
 
-  const deck = useMemo(() => (data ? buildDeck(data.lesson, { kid }) : []), [data, kid]);
+  const deck = useMemo(() => (data ? buildDeck(data.lesson, { kid, pro: user?.role === 'professional' || user?.role === 'admin' }) : []), [data, kid]);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [open, setOpen] = useState({});
@@ -165,6 +165,20 @@ export default function Cards() {
                     <IconTile name="tool" tone="cyan" size={60} className="swipe-icon" />
                     <span className="swipe-chip">Try it live · {TOOL_TITLES[card.tool]}</span>
                     <LiveTool kind={card.tool} kid={kid} />
+                  </>
+                )}
+                {card.type === 'sort' && (
+                  <>
+                    <IconTile name="puzzle" tone="amber" size={60} className="swipe-icon" />
+                    <span className="swipe-chip">Sort it!</span>
+                    <SortGame prompt={card.prompt} bins={card.bins} items={card.items} />
+                  </>
+                )}
+                {card.type === 'pro' && (
+                  <>
+                    <IconTile name="crown" tone="violet" size={60} className="swipe-icon" />
+                    <span className="swipe-chip">Launch room · professional call</span>
+                    <ProQuestion q={card.q} options={card.options} best={card.best} why={card.why} />
                   </>
                 )}
                 {card.type === 'quiz' && (

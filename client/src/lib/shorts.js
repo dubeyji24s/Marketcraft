@@ -35,7 +35,11 @@ export function buildShort(lesson, { track = 'owner', project } = {}) {
   lesson.sections.slice(0, st.points).forEach((s, i) => {
     slides.push({ kind: 'point', icon: topicIcon(s.heading, s.body), kicker: `${i + 1}. ${s.heading}`, text: clip(firstSentences(s.body, st.sentences), st.max) });
     // interactive video card: halfway through, the video stops for a tap-to-answer question
-    if (i === 1 && lesson.quiz?.length) slides.push({ kind: 'quiz', icon: 'question', kicker: kid ? 'Quick! Tap your answer' : 'Check yourself', text: lesson.quiz[0].question, options: lesson.quiz[0].options, quizIndex: 0 });
+    if (i === 1) {
+      // juniors never get number-crunching questions in their videos
+      const qi = (lesson.quiz ?? []).findIndex((q) => !kid || !/\d|\$/.test(`${q.question} ${q.options.join(' ')}`));
+      if (qi >= 0) slides.push({ kind: 'quiz', icon: 'question', kicker: kid ? 'Quick! Tap your answer' : 'Check yourself', text: lesson.quiz[qi].question, options: lesson.quiz[qi].options, quizIndex: qi });
+    }
   });
   if (track === 'pro') {
     const k = kpisForLesson(lesson.slug).slice(0, 2);
