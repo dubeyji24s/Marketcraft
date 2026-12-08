@@ -111,3 +111,38 @@ test('XP cannot be farmed: repeat storyboards, ideas and studio retries pay once
   const gained = (await xp()) - start;
   assert.ok(gained >= IDEA_XP_CAP && gained <= IDEA_XP_CAP + 30, `6 full ideas pay the ${IDEA_XP_CAP} XP cap, not 360 (got ${gained})`);
 });
+
+test('big files are split into pieces and read back exactly, including byte ranges', async () => {
+  const { blobStore, firestoreBackend } = await import('../src/cloudStore.js');
+  // a tiny stand-in for the Firestore Admin API
+  const data = new Map();
+  const fakeDb = () => ({
+    collection: (c) => ({
+      doc: (id) => ({
+        get: async () => ({ data: () => data.get(`${c}/${id}`) }),
+        set: async (v) => { data.set(`${c}/${id}`, structuredClone(v)); },
+        delete: async () => { data.delete(`${c}/${id}`); },
+      }),
+      get: async () => ({ docs: [...data].filter(([k]) => k.startsWith(`${c}/`)).map(([k, v]) => ({ id: k.slice(c.length + 1), data: () => v })) }),
+    }),
+  });
+  const blobs = blobStore(fakeDb);
+  const video = Buffer.alloc(2_500_000);
+  for (let i = 0; i < video.length; i++) video[i] = i % 251;
+  await blobs.put('uploads/showcase/clip.mp4', video, 'video/mp4');
+  assert.deepEqual(await blobs.meta('uploads/showcase/clip.mp4'), { size: 2_500_000, pieces: 3, contentType: 'video/mp4' });
+  assert.ok((await blobs.get('uploads/showcase/clip.mp4')).equals(video));
+  const parts = [];
+  for await (const p of blobs.read('uploads/showcase/clip.mp4', 899_990, 900_020)) parts.push(p);
+  assert.ok(Buffer.concat(parts).equals(video.subarray(899_990, 900_021)), 'a range across two pieces');
+  await blobs.remove('uploads/showcase/clip.mp4');
+  assert.equal([...data.keys()].filter((k) => k.startsWith('_blobs/')).length, 0, 'every piece is deleted');
+
+  // records too big for one document (designs with pictures) round-trip as well
+  const backend = firestoreBackend(fakeDb);
+  const design = { id: 'd1', createdAt: '2026-01-01', image: 'x'.repeat(1_200_000) };
+  await backend.save('designs', design);
+  assert.deepEqual((await backend.loadAll(['designs'])).designs, [design]);
+  await backend.remove('designs', 'd1');
+  assert.equal(data.size, 0);
+});

@@ -1,5 +1,5 @@
 // Content Security Policy, shared by the Express server and the Firebase Hosting headers
-// (scripts/prepare-firebase.mjs), so both deployments block the same things.
+// (and any static host), so every deployment blocks the same things.
 // Google AdSense hosts are added only when an AdSense publisher ID is configured.
 const ADS = {
   scriptSrc: ['https://pagead2.googlesyndication.com', 'https://*.googlesyndication.com', 'https://*.google.com', 'https://*.gstatic.com', 'https://*.doubleclick.net', 'https://*.adtrafficquality.google'],

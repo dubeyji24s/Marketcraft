@@ -13,32 +13,19 @@ Marketcraft earns in two ways. You can use either one, or both:
 - Never click your own ads, and never ask friends or family to click them. Google detects this and closes accounts.
 
 ## Step 1: Before applying
-- [ ] Marketcraft is online on **your own domain** (see [FIREBASE.md](FIREBASE.md)). AdSense usually refuses free `.web.app` addresses.
+- [ ] Marketcraft is online on **your own domain** (see [DEPLOY.md](DEPLOY.md)). AdSense usually refuses free `.web.app` addresses.
 - [ ] The public pages work: home, Privacy Policy, Terms and a way to contact you.
 - [ ] A **parent or guardian (18+) owns the AdSense account**. Google only pays adults, so the bank account and tax details must be theirs.
 
 ## Step 2: Apply (the parent does this)
 1. Go to **adsense.google.com** and sign in with the parent's Google account.
 2. Enter your domain, choose **United States** as the country and accept the terms.
-3. Google shows a **publisher ID** like `ca-pub-1234567890123456`. Put it on the site:
-   ```bash
-   node scripts/prepare-firebase.mjs --project <your-project-id> --domain https://yourdomain.com --adsense ca-pub-1234567890123456
-   ```
-   ```bash
-   cd firebase-deploy && npx firebase-tools deploy --project <your-project-id>
-   ```
-   This adds Google's verification tag and `https://yourdomain.com/ads.txt` automatically.
+3. Google shows a **publisher ID** like `ca-pub-1234567890123456`. In Render, go to your service → **Environment** and set both `ADSENSE_CLIENT` and `VITE_ADSENSE_CLIENT` to it. Save, and Render redeploys. This adds Google's verification tag and `https://yourdomain.com/ads.txt` automatically.
 4. In AdSense, click **Verify** and then **Request review**. The review usually takes a few days, sometimes a few weeks. Keep the site online the whole time.
 
 ## Step 3: Switch the ads on (after approval)
 1. In AdSense, go to **Ads → By ad unit → Display ads**, name it "Marketcraft", choose **Responsive**, and copy the number after `data-ad-slot`.
-2. Deploy with it:
-   ```bash
-   node scripts/prepare-firebase.mjs --project <your-project-id> --domain https://yourdomain.com --adsense ca-pub-1234567890123456 --slot 1234567890
-   ```
-   ```bash
-   cd firebase-deploy && npx firebase-tools deploy --project <your-project-id>
-   ```
+2. In Render, go to Environment and set `ADSENSE_SLOT` to that number. Save, and Render redeploys.
 3. Grown-up users now see the "Help keep Marketcraft free" question once. Those who allow ads see Google ads wherever no direct sponsor has bought the spot.
 
 ## Step 4: Register for payment (the parent does this)

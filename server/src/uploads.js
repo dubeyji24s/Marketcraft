@@ -9,11 +9,13 @@ const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime', 'vide
 const EXT = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v', 'video/ogg': '.ogv' };
 
 const cloud = () => config.store === 'firestore';
-// Cloud Storage helpers are loaded only in the cloud, so local runs never need Google credentials.
-const gcs = async () => (await import('./cloudStore.js')).bucket();
+// Online, videos are kept in the free Firestore database in pieces (Spark has no file storage).
+// Loaded only online, so local runs never need Google credentials.
+let store = null;
+const blobs = async () => (store ??= (await import('./cloudStore.js')).blobStore());
 const objectName = (subdir, filename) => `uploads/${subdir}/${path.basename(filename)}`;
 
-/** Video upload middleware. Locally the file stays on disk; in the cloud it moves to Cloud Storage. */
+/** Video upload middleware. Locally the file stays on disk; online it moves into Firestore. */
 export function videoUpload(subdir) {
   const dir = cloud() ? path.join(os.tmpdir(), 'mc-uploads', subdir) : path.join(config.uploadDir, subdir);
   fs.mkdirSync(dir, { recursive: true });
@@ -33,7 +35,7 @@ export function videoUpload(subdir) {
   const toBucket = async (req, _res, next) => {
     if (!req.file) return next();
     try {
-      await (await gcs()).upload(req.file.path, { destination: objectName(subdir, req.file.filename), contentType: req.file.mimetype, resumable: false });
+      await (await blobs()).put(objectName(subdir, req.file.filename), await fs.promises.readFile(req.file.path), req.file.mimetype);
       next();
     } catch (e) {
       next(e);
@@ -52,26 +54,35 @@ export function uploadPath(subdir, filename) {
 /** Stream a stored video (with HTTP range support, so the player can seek). */
 export async function sendUpload(req, res, subdir, filename) {
   if (!cloud()) return res.sendFile(uploadPath(subdir, filename));
-  const file = (await gcs()).file(objectName(subdir, filename));
-  const [meta] = await file.getMetadata().catch(() => [null]);
+  const b = await blobs();
+  const key = objectName(subdir, filename);
+  const meta = await b.meta(key);
   if (!meta) return res.status(404).end();
-  const size = Number(meta.size);
+  const size = meta.size;
   const range = req.range(size);
   res.set({ 'Accept-Ranges': 'bytes', 'Content-Type': meta.contentType || 'video/mp4', 'Cache-Control': 'private, max-age=3600' });
-  if (Array.isArray(range) && range.type === 'bytes' && range.length === 1) {
-    const { start, end } = range[0];
-    res.status(206).set({ 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-    return file.createReadStream({ start, end }).on('error', () => res.destroy()).pipe(res);
-  }
+  let start = 0;
+  let end = size - 1;
   if (range === -1) return res.status(416).set('Content-Range', `bytes */${size}`).end();
-  res.set('Content-Length', size);
-  return file.createReadStream().on('error', () => res.destroy()).pipe(res);
+  if (Array.isArray(range) && range.type === 'bytes' && range.length === 1) {
+    ({ start, end } = range[0]);
+    res.status(206).set('Content-Range', `bytes ${start}-${end}/${size}`);
+  }
+  res.set('Content-Length', end - start + 1);
+  try {
+    for await (const piece of b.read(key, start, end)) {
+      if (!res.write(piece)) await new Promise((ok) => res.once('drain', ok));
+    }
+    res.end();
+  } catch {
+    res.destroy();
+  }
 }
 
 export function removeUpload(subdir, filename) {
   if (!filename) return;
   if (cloud()) {
-    gcs().then((b) => b.file(objectName(subdir, filename)).delete({ ignoreNotFound: true })).catch(() => {});
+    blobs().then((b) => b.remove(objectName(subdir, filename))).catch(() => {});
     return;
   }
   fs.promises.unlink(uploadPath(subdir, filename)).catch(() => {});

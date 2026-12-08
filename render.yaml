@@ -1,0 +1,46 @@
+# Render Blueprint: Marketcraft online on Render's FREE plan (no card needed).
+# Render → New → Blueprint → pick this repository. See docs/DEPLOY.md for every step.
+services:
+  - type: web
+    name: marketcraft
+    runtime: node
+    plan: free
+    region: oregon
+    # Vite is a dev tool but is needed to build the app, so dev tools are installed for the build
+    buildCommand: npm --prefix server ci --omit=dev && npm --prefix client ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: STORE
+        value: firestore
+      # a long random secret, made by Render
+      - key: JWT_SECRET
+        generateValue: true
+      # set these in the Render dashboard (they are never stored in the code)
+      - key: FIRESTORE_SERVICE_ACCOUNT
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false
+      # Google AdSense: leave empty until Google gives you an ID (docs/ADS.md)
+      - key: ADSENSE_CLIENT
+        sync: false
+      - key: VITE_ADSENSE_CLIENT
+        sync: false
+      - key: ADSENSE_SLOT
+        sync: false

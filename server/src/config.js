@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 
-// K_SERVICE is set by Cloud Functions / Cloud Run, so the Firebase deploy always runs in production mode
-const isCloud = Boolean(process.env.K_SERVICE);
+// RENDER is set by Render (the free host), so the online app always runs in production mode
+const isCloud = Boolean(process.env.RENDER || process.env.K_SERVICE);
 const isProd = process.env.NODE_ENV === 'production' || isCloud;
 
 if (isProd && !process.env.JWT_SECRET) {
@@ -16,9 +16,10 @@ if (isProd && !process.env.JWT_SECRET) {
 export const config = {
   isProd,
   isCloud,
-  // "file" = JSON file on this computer; "firestore" = Firebase (Firestore + Cloud Storage)
+  // "file" = JSON file on this computer; "firestore" = Firebase's free Firestore database
   store: process.env.STORE || 'file',
-  storageBucket: process.env.STORAGE_BUCKET || '',
+  // service-account JSON for Firestore (raw JSON or base64), set as a secret on the host
+  firestoreServiceAccount: (() => { const v = (process.env.FIRESTORE_SERVICE_ACCOUNT || '').trim(); return !v || v.startsWith('{') ? v : Buffer.from(v, 'base64').toString('utf8'); })(),
   port: Number(process.env.PORT || 4000),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   // every address the site is served from (e.g. the .web.app address and your own domain)
@@ -55,7 +56,6 @@ export const config = {
   companyUrl: process.env.COMPANY_URL || '',
 
   // Firebase Authentication
-  // (AUTH_PROJECT_ID in the cloud, because Cloud Functions reserves names starting with FIREBASE_)
   firebaseProjectId: process.env.AUTH_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || '',
   hasServiceAccount: Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS),
   // Signed-in users whose (verified) email is listed here get the Admin role.
@@ -65,8 +65,8 @@ export const config = {
     .filter(Boolean),
   emulator: Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST),
 
-  // Cloud Functions accept request bodies up to 32 MB, so cloud uploads are capped lower
-  maxVideoBytes: Number(process.env.MAX_VIDEO_MB || (isCloud ? 30 : 200)) * 1024 * 1024,
+  // online, videos live in the free database (1 GiB in total), so uploads are kept small
+  maxVideoBytes: Number(process.env.MAX_VIDEO_MB || (isCloud ? 25 : 200)) * 1024 * 1024,
 
   // Google AdSense (optional). Ads appear only to adults who agreed; never to Junior accounts.
   adsenseClient: /^ca-pub-\d{10,20}$/.test(process.env.ADSENSE_CLIENT || '') ? process.env.ADSENSE_CLIENT : '',
