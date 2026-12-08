@@ -150,7 +150,7 @@ router.patch('/track', async (req, res) => {
 
 // ---- Google ads (AdSense) ---------------------------------------------------------------------
 // Ads are shown ONLY to grown-up accounts whose owner confirmed they are 18 or older and agreed.
-// India's DPDP Act treats everyone under 18 as a child: no tracking or ads aimed at them, so
+// Children's privacy laws (COPPA in the US) restrict tracking and ads aimed at children, so
 // Junior Creators accounts can never turn ads on. Ads are always the non-personalised kind.
 export const adsEligible = (u) => Boolean(u && ['adult', 'professional'].includes(u.role) && u.ads?.consent && u.ads?.adult18);
 router.get('/ads', (req, res) => {

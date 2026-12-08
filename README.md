@@ -141,7 +141,7 @@ Directly sold, **contextual** sponsor slots, managed in **Admin → Sponsors**:
 ## Going online with Firebase, and Google ads
 
 - **Firebase deploy** ([docs/FIREBASE.md](docs/FIREBASE.md)): Marketcraft gets its own Firebase project. Hosting serves the app, one Cloud Function runs the API, and Firestore plus Cloud Storage keep the data. `node scripts/prepare-firebase.mjs --project <id>` builds a ready-to-deploy `firebase-deploy/` folder. The database and storage rules deny all browser access, so only the API (which checks every score and XP reward) can change data. Local runs still use the JSON file.
-- **Google AdSense** ([docs/ADS-INDIA.md](docs/ADS-INDIA.md)): ads fill sponsor spots that no direct sponsor has bought. They appear only for grown-up accounts that confirm they are 18+ and agree, are always non-personalised, never appear for Junior Creators (India's DPDP Act), and never earn XP. The guide covers applying and registering for payment in India.
+- **Google AdSense** ([docs/ADS.md](docs/ADS.md)): ads fill sponsor spots that no direct sponsor has bought. They appear only for grown-up accounts that confirm they are 18+ and agree, are always non-personalised, never appear for Junior Creators (COPPA), and never earn XP. The guide covers applying and registering for payment in the US.
 - **Anti-cheat:** XP is decided only on the server and capped where it could be repeated. The Studio pays once per challenge, the Idea Board has a lifetime cap, storyboards and Showcase posts pay once a day, self-generated lessons never pay, and spotlights are timed by the server.
 
 ## XP wallet and premium tools

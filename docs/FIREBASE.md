@@ -27,7 +27,7 @@ email long before anything costs money.
 
 ## One-time setup (about 30 minutes, with a parent)
 1. **Create the project.** Go to [console.firebase.google.com](https://console.firebase.google.com), choose **Add project** and name it `marketcraft`. Note the project ID, for example `marketcraft-1a2b3`.
-2. **Upgrade and set a budget.** Upgrade to **Blaze**, then open Google Cloud console → Billing → Budgets & alerts and create a budget of ₹100 with email alerts at 50% and 90%.
+2. **Upgrade and set a budget.** Upgrade to **Blaze**, then open Google Cloud console → Billing → Budgets & alerts and create a budget of $5 with email alerts at 50% and 90%.
 3. **Firestore.** Go to Build → Firestore Database → Create database. Choose location **nam5 (United States)** and **production mode**.
 4. **Storage.** Go to Build → Storage → Get started. Choose a **US** location, which is the free tier.
 5. **Sign-in.** Go to Build → Authentication → Get started, then enable **Email/Password** and **Google**.
@@ -64,7 +64,7 @@ Open `https://marketcraft-1a2b3.web.app`. The first visit after a quiet spell ta
 the API wakes up.
 
 ## Your own domain (needed for Google AdSense)
-1. Buy the domain from an Indian registrar (any name works; it doesn't have to say "Marketcraft").
+1. Buy the domain from any registrar, such as Cloudflare, Namecheap or Google's partner Squarespace (any name works; it doesn't have to say "Marketcraft").
 2. In Firebase, go to Hosting → **Add custom domain** and add the DNS records it shows at your registrar.
 3. Go to Authentication → Settings → **Authorized domains** and add the domain.
 4. Deploy again with the domain, so the API accepts requests from it:
@@ -75,9 +75,9 @@ the API wakes up.
    cd firebase-deploy && npx firebase-tools deploy --project marketcraft-1a2b3
    ```
 
-Then follow [ADS-INDIA.md](ADS-INDIA.md) to switch on Google ads and get paid.
+Then follow [ADS.md](ADS.md) to switch on Google ads and get paid.
 
 ## Notes
-- The function runs in `us-central1` to stay inside the free tier. Pages load about a quarter of a second slower in India than from a Mumbai server.
+- The function runs in `us-central1` (Iowa): inside the free tier and close to users across the US.
 - Video uploads are limited to 30 MB online, because of Cloud Functions' request size limit.
 - Running on your own computer (`npm start`) still uses the local JSON file, exactly as before.
