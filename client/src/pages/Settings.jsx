@@ -1,3 +1,4 @@
+import AdsSettings from '../components/AdsSettings.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../store/auth.js';
@@ -51,6 +52,8 @@ export default function Settings() {
           <TrackPicker />
         </section>
       )}
+
+      <AdsSettings />
 
       <form className="card" onSubmit={saveName}>
         <h2>Profile</h2>

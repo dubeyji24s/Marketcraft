@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { requireAuth, requireAdmin, ROLE_LABELS } from '../auth.js';
-import { videoUpload, uploadPath, removeUpload, toEmbedUrl } from '../uploads.js';
+import { videoUpload, sendUpload, removeUpload, toEmbedUrl } from '../uploads.js';
 import { reward, activity } from '../progress.js';
 import { MEDAL_VIEWS } from '../play/rules.js';
 
@@ -52,7 +52,7 @@ router.get('/', (req, res) => {
 router.get('/:id/video', (req, res) => {
   const item = db.get('showcase', req.params.id);
   if (!item?.videoFile || !isVisible(item, req.user)) return res.status(404).end();
-  res.sendFile(uploadPath('showcase', item.videoFile));
+  return sendUpload(req, res, 'showcase', item.videoFile);
 });
 
 const postLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, keyGenerator: (req) => req.user.id, message: { error: 'You have posted a lot this hour. Try again later.' } });
@@ -90,9 +90,12 @@ router.post('/', postLimiter, upload.single('video'), async (req, res) => {
     videoUrl: d.videoUrl || null,
     cheers: [],
   });
-  const newBadges = await reward(req.user, { xp: 20, badges: ['showcase'] });
+  // posting is free, but the +20 XP is once a day so spam posts can't farm XP
+  const postXp = req.user.showcaseXpDay === new Date().toISOString().slice(0, 10) ? 0 : 20;
+  if (postXp) await db.update('users', req.user.id, { showcaseXpDay: new Date().toISOString().slice(0, 10) });
+  const newBadges = await reward(req.user, { xp: postXp, badges: ['showcase'] });
   const play = await activity(req.user, 'showcase');
-  res.status(201).json({ item: serialize(item, req.user), newBadges: [...newBadges, ...play.newBadges], play });
+  res.status(201).json({ item: serialize(item, req.user), newBadges: [...newBadges, ...play.newBadges], xpEarned: postXp, play });
 });
 
 router.patch('/:id', async (req, res) => {

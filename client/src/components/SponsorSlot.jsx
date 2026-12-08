@@ -5,10 +5,12 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../store/auth.js';
 import { Icon } from './Icon.jsx';
 import Spotlight from './Spotlight.jsx';
+import GoogleAd from './GoogleAd.jsx';
 
 export default function SponsorSlot({ placement, topic = 'general', kind = 'ad', className = '' }) {
   const role = useAuth((s) => s.user?.role);
   const [sponsor, setSponsor] = useState(null);
+  const [checked, setChecked] = useState(false);
   const [why, setWhy] = useState(false);
   const [spot, setSpot] = useState(false);
   const ref = useRef(null);
@@ -16,7 +18,7 @@ export default function SponsorSlot({ placement, topic = 'general', kind = 'ad',
   useEffect(() => {
     if (role === 'kid') return undefined;
     let live = true;
-    api.get(`/sponsors?placement=${placement}&topic=${topic}&kind=${kind}`).then((r) => live && setSponsor(r.sponsor)).catch(() => {});
+    api.get(`/sponsors?placement=${placement}&topic=${topic}&kind=${kind}`).then((r) => live && setSponsor(r.sponsor)).catch(() => {}).finally(() => live && setChecked(true));
     return () => { live = false; };
   }, [placement, topic, kind, role]);
 
@@ -31,7 +33,9 @@ export default function SponsorSlot({ placement, topic = 'general', kind = 'ad',
     return () => { clearTimeout(timer); io.disconnect(); };
   }, [sponsor]);
 
-  if (role === 'kid' || !sponsor) return null;
+  if (role === 'kid') return null;
+  // no direct sponsor bought this spot: Google fills ad spots (never the "example" spots)
+  if (!sponsor) return checked && kind === 'ad' && role !== 'admin' ? <GoogleAd className={className} /> : null;
   async function open() {
     let url = sponsor.url;
     try { url = (await api.post(`/sponsors/${sponsor.id}/click`)).url ?? url; } catch { /* still open the link */ }

@@ -725,9 +725,11 @@ on('POST', '/showcase', (_, body) => {
     videoUrl: f.videoUrl || null, videoBlob: hasFile ? blobUrl(file) : null, cheers: [],
   };
   db().showcase.unshift(item);
-  const newBadges = reward(u, 20, ['showcase']);
+  const postXp = u.showcaseXpDay === dayKey() ? 0 : 20;
+  u.showcaseXpDay = dayKey();
+  const newBadges = reward(u, postXp, ['showcase']);
   const play = activity(u, 'showcase');
-  return { item: serializeShow(item, u), newBadges: [...newBadges, ...play.newBadges], play };
+  return { item: serializeShow(item, u), newBadges: [...newBadges, ...play.newBadges], xpEarned: postXp, play };
 });
 on('PATCH', '/showcase/:id', ({ id: sid }, body) => {
   const u = need();

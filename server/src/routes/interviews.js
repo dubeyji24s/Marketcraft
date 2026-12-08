@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { requireAuth, requireAdmin } from '../auth.js';
-import { videoUpload, uploadPath, removeUpload, toEmbedUrl } from '../uploads.js';
+import { videoUpload, sendUpload, removeUpload, toEmbedUrl } from '../uploads.js';
 import { summarizeTranscript } from '../ai/interviews.js';
 
 const router = Router();
@@ -19,7 +19,7 @@ router.get('/', (req, res) => {
 router.get('/:id/video', (req, res) => {
   const i = db.get('interviews', req.params.id);
   if (!i?.videoFile || (!i.published && req.user.role !== 'admin')) return res.status(404).end();
-  res.sendFile(uploadPath('interviews', i.videoFile)); // supports HTTP range requests for seeking
+  return sendUpload(req, res, 'interviews', i.videoFile); // supports HTTP range requests for seeking
 });
 
 const listField = z

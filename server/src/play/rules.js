@@ -124,6 +124,8 @@ export const IDEA_STEPS = [
   { id: 'poster', icon: 'image', emoji: '🖼️', kid: 'Make your poster', grown: 'Your one-line pitch', done: (i) => i.slogan?.trim().length >= 3 },
 ];
 export const IDEA_STEP_XP = 10;
+/** Idea Board XP is capped per learner (3 full ideas), so deleting and re-making ideas can't farm XP. */
+export const IDEA_XP_CAP = 180;
 export const IDEA_LIMIT = 12;
 export function ideaProgress(idea) {
   const steps = IDEA_STEPS.map((s) => ({ id: s.id, done: Boolean(s.done(idea)) }));

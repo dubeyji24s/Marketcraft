@@ -36,7 +36,7 @@ function UploadForm({ onPosted }) {
     else fd.set('videoUrl', form.videoUrl);
     try {
       const r = await api.post('/showcase', fd);
-      celebrate({ badges: r.newBadges, xp: 20, title: r.newBadges.length ? 'You\'re on stage! 🎥' : undefined });
+      celebrate({ badges: r.newBadges, xp: r.xpEarned ?? 0, title: r.newBadges.length ? 'You\'re on stage! 🎥' : undefined });
       refresh();
       setForm({ title: '', description: '', channel: 'social', tags: '', visibility: 'private', videoUrl: '' });
       setFile(null);

@@ -14,7 +14,8 @@ export const ROLE_LABELS = {
   admin: 'Admin',
 };
 
-const COOKIE = 'mc_session';
+// Firebase Hosting forwards only a cookie named __session to the API, so that name is used everywhere.
+const COOKIE = '__session';
 const MAX_AGE_MS = 5 * 24 * 60 * 60 * 1000;
 
 export function issueSession(res, user) {

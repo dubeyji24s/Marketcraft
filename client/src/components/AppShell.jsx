@@ -5,6 +5,7 @@ import { useUI } from '../store/ui.js';
 import { Loading, ROLE_INFO } from './common.jsx';
 import { Brand, APP_NAME } from './Brand.jsx';
 import { Icon } from './Icon.jsx';
+import AdsConsent from './AdsConsent.jsx';
 
 const ITEMS = {
   home: { to: '/app', label: 'Home', icon: 'home', end: true },
@@ -143,6 +144,7 @@ export default function AppShell() {
           </span>
         </div>
         {!user.emailVerified && user.provider === 'password' && <VerifyEmailBanner />}
+        <AdsConsent />
         <div key={location.pathname} className="page-enter">
           <Outlet />
         </div>

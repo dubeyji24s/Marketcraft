@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { reward, activity } from '../progress.js';
+import { IDEA_XP_CAP } from '../play/rules.js';
 import { todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, dayKey, flashbackPicks, SCENE_TYPES, storyboardScore, PREMIUM, PREMIUM_COST, xpBalance } from '../play/rules.js';
 import { SCENARIOS } from '../lessons-scenarios.js';
 import { verifyCode, trackOf } from './studio.js';
@@ -113,7 +114,7 @@ router.post('/cards/:lessonId', async (req, res) => {
   const lesson = db.get('lessons', req.params.lessonId);
   if (!lesson || !(visibleLesson(req.user)(lesson) || lesson.ownerId === req.user.id)) return res.status(404).json({ error: 'Lesson not found.' });
   const done = req.user.cardsDone ?? [];
-  const first = !done.includes(lesson.id);
+  const first = !done.includes(lesson.id) && lesson.ownerId !== req.user.id;
   let newBadges = [];
   if (first) {
     await db.update('users', req.user.id, { cardsDone: [...done, lesson.id] });
@@ -247,8 +248,9 @@ router.put('/storyboards/:id', ideaLimiter, async (req, res) => {
   let xpEarned = 0;
   let newBadges = [];
   let play = null;
-  if (!saved.rewarded && storyboardScore(saved) === 5) {
+  if (!saved.rewarded && storyboardScore(saved) === 5 && req.user.storyboardXpDay !== dayKey()) {
     saved = await db.update('storyboards', sb.id, { rewarded: true });
+    await db.update('users', req.user.id, { storyboardXpDay: dayKey() });
     xpEarned = 20;
     newBadges = await reward(req.user, { xp: 20, badges: ['storyboarder'] });
     play = await activity(req.user, 'storyboard');
@@ -296,9 +298,11 @@ async function rewardIdea(user, idea) {
   const r = ideaReward(idea);
   if (!r.fresh.length) return { xpEarned: 0, newBadges: [], play: null, idea };
   const saved = await db.update('ideas', idea.id, { awarded: r.awarded });
-  const newBadges = await reward(user, { xp: r.xp, badges: r.complete ? ['idea-builder'] : [] });
+  const xp = Math.max(0, Math.min(r.xp, IDEA_XP_CAP - (user.ideaXp ?? 0)));
+  if (xp) await db.update('users', user.id, { ideaXp: (user.ideaXp ?? 0) + xp });
+  const newBadges = await reward(user, { xp, badges: r.complete ? ['idea-builder'] : [] });
   const play = await activity(user, 'idea');
-  return { xpEarned: r.xp, newBadges: [...newBadges, ...play.newBadges], play, idea: saved };
+  return { xpEarned: xp, newBadges: [...newBadges, ...play.newBadges], play, idea: saved };
 }
 
 router.post('/ideas', ideaLimiter, async (req, res) => {

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { ROLES, issueSession, clearSession, publicUser, isAdminEmail } from '../auth.js';
 import { verifyIdToken } from '../firebase.js';
+import { config } from '../config.js';
 
 const router = Router();
 
@@ -144,6 +145,33 @@ router.patch('/track', async (req, res) => {
   const role = parsed.data.role;
   const personal = req.user.personal ? { ...req.user.personal, track: role === 'professional' ? 'pro' : 'owner' } : req.user.personal;
   const user = await db.update('users', req.user.id, { role, personal });
+  res.json({ user: publicUser(user) });
+});
+
+// ---- Google ads (AdSense) ---------------------------------------------------------------------
+// Ads are shown ONLY to grown-up accounts whose owner confirmed they are 18 or older and agreed.
+// India's DPDP Act treats everyone under 18 as a child: no tracking or ads aimed at them, so
+// Junior Creators accounts can never turn ads on. Ads are always the non-personalised kind.
+export const adsEligible = (u) => Boolean(u && ['adult', 'professional'].includes(u.role) && u.ads?.consent && u.ads?.adult18);
+router.get('/ads', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Please log in to continue.' });
+  const available = Boolean(config.adsenseClient) && ['adult', 'professional'].includes(req.user.role);
+  res.json({
+    available,
+    asked: Boolean(req.user.ads),
+    on: available && adsEligible(req.user),
+    client: available && adsEligible(req.user) ? config.adsenseClient : null,
+    slot: available && adsEligible(req.user) ? process.env.ADSENSE_SLOT || null : null,
+  });
+});
+router.patch('/ads', async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Please log in to continue.' });
+  if (!['adult', 'professional'].includes(req.user.role)) return res.status(403).json({ error: 'Ads are never shown on Junior Creators or admin accounts.' });
+  const parsed = z.object({ consent: z.boolean(), adult18: z.boolean().optional() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose whether to allow ads.' });
+  const { consent, adult18 = false } = parsed.data;
+  if (consent && !adult18) return res.status(400).json({ error: 'Ads are only for people aged 18 or older.' });
+  const user = await db.update('users', req.user.id, { ads: { consent, adult18: consent && adult18, at: new Date().toISOString() } });
   res.json({ user: publicUser(user) });
 });
 

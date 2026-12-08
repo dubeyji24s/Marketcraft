@@ -6,7 +6,7 @@ import { customAlphabet } from 'nanoid';
 import { db } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { config } from '../config.js';
-import { videoUpload, uploadPath, removeUpload, toEmbedUrl } from '../uploads.js';
+import { videoUpload, sendUpload, removeUpload, toEmbedUrl } from '../uploads.js';
 import { evaluateSubmission, RUBRICS, rubricKey } from '../ai/evaluator.js';
 import { getBrief, personalizeChallenge } from '../company.js';
 import { briefToText } from '../ai/ambassadorTools.js';
@@ -195,9 +195,12 @@ router.post('/submissions', submitLimiter, upload.single('video'), async (req, r
   // ---- certificate + rewards ----
   let certificate = null;
   const badges = ['first-pitch'];
-  let xp = 15;
+  // resubmitting is encouraged, but XP is paid once per challenge so it can't be farmed
+  const passedBefore = previous.some((s) => s.evaluation?.passed);
+  const distinctionBefore = previous.some((s) => s.evaluation?.distinction);
+  let xp = previous.length === 0 ? 15 : 0;
   if (evaluation.passed) {
-    xp += 50 + (evaluation.distinction ? 50 : 0);
+    xp += (passedBefore ? 0 : 50) + (evaluation.distinction && !distinctionBefore ? 50 : 0);
     badges.push('certified');
     if (evaluation.distinction) badges.push('distinction');
     if (previous.some((s) => !s.evaluation?.passed)) badges.push('comeback');
@@ -246,7 +249,7 @@ router.get('/submissions', (req, res) => {
 router.get('/submissions/:id/video', (req, res) => {
   const s = db.get('submissions', req.params.id);
   if (!s?.videoFile || (s.userId !== req.user.id && req.user.role !== 'admin')) return res.status(404).end();
-  res.sendFile(uploadPath('submissions', s.videoFile));
+  return sendUpload(req, res, 'submissions', s.videoFile);
 });
 
 // ---- certificates ------------------------------------------------------------

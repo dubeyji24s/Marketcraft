@@ -48,17 +48,19 @@ router.post('/:id/complete', async (req, res) => {
   const correct = results.filter((r) => r.correct).length;
   const perfect = results.length > 0 && correct === results.length;
   const firstTime = !req.user.completedLessons.includes(lesson.id);
+  // lessons a learner generated for themselves count as finished but never pay XP
+  const earns = firstTime && lesson.ownerId !== req.user.id;
 
   let newBadges = [];
   if (firstTime) {
     await db.update('users', req.user.id, { completedLessons: [...req.user.completedLessons, lesson.id] });
     newBadges = await reward(req.user, {
-      xp: 20 + correct * 10,
+      xp: earns ? 20 + correct * 10 : 0,
       badges: ['first-lesson', ...(perfect ? ['quiz-ace'] : [])],
     });
   }
   const play = await activity(req.user, 'lesson');
-  res.json({ results, correct, total: results.length, xpEarned: firstTime ? 20 + correct * 10 : 0, newBadges: [...newBadges, ...play.newBadges], play });
+  res.json({ results, correct, total: results.length, xpEarned: earns ? 20 + correct * 10 : 0, newBadges: [...newBadges, ...play.newBadges], play });
 });
 
 // ---- AI Research Engine ----------------------------------------------------

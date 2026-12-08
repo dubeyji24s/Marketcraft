@@ -17,27 +17,19 @@ import canvaRoutes from './routes/canva.js';
 import playRoutes from './routes/play.js';
 import sponsorRoutes from './routes/sponsors.js';
 import { AIError } from './ai/client.js';
+import { cspDirectives } from './csp.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  // Behind Firebase Hosting the visitor's address is the first X-Forwarded-For entry.
+  app.set('trust proxy', config.isCloud ? true : 1);
   // Firebase Auth needs its token endpoints, Google's sign-in scripts, and the auth-domain
   // iframe/popup. The emulator is allowed only when configured.
   const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST ? [`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`] : [];
   app.use(
     helmet({
       contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", 'https://apis.google.com'],
-          connectSrc: ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://image.pollinations.ai', ...emulator],
-          imgSrc: ["'self'", 'data:', 'blob:', 'https://lh3.googleusercontent.com'],
-          mediaSrc: ["'self'", 'blob:'],
-          frameSrc: ['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.loom.com', 'https://*.firebaseapp.com', 'https://*.web.app', 'https://accounts.google.com', ...emulator],
-          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          upgradeInsecureRequests: config.isProd ? [] : null,
-        },
+        directives: { ...cspDirectives({ ads: Boolean(config.adsenseClient), emulator }), upgradeInsecureRequests: config.isProd ? [] : null },
       },
       // signInWithPopup needs to talk to its popup window
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
@@ -55,11 +47,13 @@ export function createApp() {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const origin = req.get('origin');
     // same-origin, including when served behind a preview/hosting proxy (trust proxy is on)
-    const allowed = [config.clientOrigin, `${req.protocol}://${req.get('host')}`, `${req.protocol}://${req.get('x-forwarded-host') ?? req.get('host')}`];
+    const allowed = [...config.clientOrigins, `https://${req.get('x-forwarded-host') ?? req.get('host')}`, `${req.protocol}://${req.get('host')}`, `${req.protocol}://${req.get('x-forwarded-host') ?? req.get('host')}`];
     if (origin && !allowed.includes(origin)) return res.status(403).json({ error: 'Cross-site request blocked.' });
     next();
   });
 
+  // AdSense's ads.txt (only when a publisher ID is configured)
+  app.get('/ads.txt', (_req, res) => (config.adsenseClient ? res.type('text/plain').send(`google.com, ${config.adsenseClient.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n`) : res.status(404).end()));
   app.get('/api/health', (_req, res) => res.json({ ok: true, aiEnabled: config.aiEnabled }));
   app.use('/api/auth', authRoutes);
   app.use('/api/lessons', lessonRoutes);

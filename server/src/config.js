@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 
-const isProd = process.env.NODE_ENV === 'production';
+// K_SERVICE is set by Cloud Functions / Cloud Run, so the Firebase deploy always runs in production mode
+const isCloud = Boolean(process.env.K_SERVICE);
+const isProd = process.env.NODE_ENV === 'production' || isCloud;
 
 if (isProd && !process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET must be set in production');
@@ -13,8 +15,14 @@ if (isProd && !process.env.JWT_SECRET) {
 
 export const config = {
   isProd,
+  isCloud,
+  // "file" = JSON file on this computer; "firestore" = Firebase (Firestore + Cloud Storage)
+  store: process.env.STORE || 'file',
+  storageBucket: process.env.STORAGE_BUCKET || '',
   port: Number(process.env.PORT || 4000),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  // every address the site is served from (e.g. the .web.app address and your own domain)
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim()).filter(Boolean),
   jwtSecret: process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me',
   dataFile: process.env.DATA_FILE || path.join(root, 'data', 'db.json'),
   uploadDir: process.env.UPLOAD_DIR || path.join(root, 'uploads'),
@@ -47,7 +55,8 @@ export const config = {
   companyUrl: process.env.COMPANY_URL || '',
 
   // Firebase Authentication
-  firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
+  // (AUTH_PROJECT_ID in the cloud, because Cloud Functions reserves names starting with FIREBASE_)
+  firebaseProjectId: process.env.AUTH_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || '',
   hasServiceAccount: Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS),
   // Signed-in users whose (verified) email is listed here get the Admin role.
   adminEmails: (process.env.ADMIN_EMAILS || '')
@@ -56,5 +65,9 @@ export const config = {
     .filter(Boolean),
   emulator: Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST),
 
-  maxVideoBytes: Number(process.env.MAX_VIDEO_MB || 200) * 1024 * 1024,
+  // Cloud Functions accept request bodies up to 32 MB, so cloud uploads are capped lower
+  maxVideoBytes: Number(process.env.MAX_VIDEO_MB || (isCloud ? 30 : 200)) * 1024 * 1024,
+
+  // Google AdSense (optional). Ads appear only to adults who agreed; never to Junior accounts.
+  adsenseClient: /^ca-pub-\d{10,20}$/.test(process.env.ADSENSE_CLIENT || '') ? process.env.ADSENSE_CLIENT : '',
 };
