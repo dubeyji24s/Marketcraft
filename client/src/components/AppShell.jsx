@@ -121,6 +121,9 @@ export default function AppShell() {
           </NavLink>
         ))}
         <div className="sidebar-foot">
+          <NavLink to="/app/rewards" className="xp-wallet" title="Your XP: earn it, then spend it on premium tools" style={{ marginBottom: 10 }}>
+            <span className="xp-coin" aria-hidden>XP</span>{Math.max(0, (user.xp ?? 0) - (user.xpSpent ?? 0)).toLocaleString()} XP
+          </NavLink>
           <NavLink to="/app/settings" className="sidebar-user">
             <span className="avatar" aria-hidden>{user.name.slice(0, 1).toUpperCase()}</span>
             <span>
@@ -135,6 +138,7 @@ export default function AppShell() {
         <div className="topbar">
           <Brand to="/app" compact style={{ margin: 0 }} />
           <span className="row">
+            <NavLink to="/app/rewards" className="xp-wallet" aria-label="XP rewards"><span className="xp-coin" aria-hidden>XP</span>{Math.max(0, (user.xp ?? 0) - (user.xpSpent ?? 0)).toLocaleString()}</NavLink>
             <NavLink to="/app/settings" className="avatar" aria-label="Account settings">{user.name.slice(0, 1).toUpperCase()}</NavLink>
           </span>
         </div>

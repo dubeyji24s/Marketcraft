@@ -8,6 +8,8 @@ Marketcraft earns money from **directly sold, contextual sponsorships**: busines
 - **No ads for Junior Creators.** Kid accounts (and the public landing and sign-up pages) never show sponsors.
 - **Agreement first.** The admin must confirm the sponsor agreed in writing and owns its images, logos and claims. Don't use other companies' logos or ads unless they have agreed. A brand only pays for a placement it agreed to, and using its marks without permission can break trademark and copyright law.
 - **Honest numbers.** Views count once per learner per day when at least half the slot is on screen for a second, and clicks once per learner per day. Sponsors receive totals only (Admin → Sponsors → Download report).
+- **Rewarded views are reported separately.** Grown-up learners can choose to watch a 15-second Sponsor Spotlight for +10 XP (server-timed, at most 5 a day) and then take a two-question Ad Study for +50 XP. Those appear in their own report columns ("Rewarded full views", "Ad studies completed"), so sponsors can tell them apart from organic views.
+- **Clicks are never rewarded.** Paying for clicks would be click fraud and would send sponsors fake visitors.
 
 ## Two products to sell
 1. **Sponsored ad:** a card on the pages the sponsor chooses. A good fit for marketing-related services such as printing, website builders, photography gear, local business groups, banks' small-business accounts and courses.

@@ -44,7 +44,7 @@ export default function AdminSponsors() {
       setErr(e2);
     }
   }
-  const report = () => ['Sponsor,Type,Placements,Live,Impressions,Clicks,CTR', ...data.sponsors.map((s) => [s.name, s.kind, s.placements.join(' '), s.live ? 'yes' : 'no', s.impressions ?? 0, s.clicks ?? 0, `${((s.ctr ?? 0) * 100).toFixed(2)}%`].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+  const report = () => ['Sponsor,Type,Placements,Live,Impressions,Clicks,CTR,Rewarded full views,Ad studies completed', ...data.sponsors.map((s) => [s.name, s.kind, s.placements.join(' '), s.live ? 'yes' : 'no', s.impressions ?? 0, s.clicks ?? 0, `${((s.ctr ?? 0) * 100).toFixed(2)}%`, s.rewardedViews ?? 0, s.studies ?? 0].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
 
   return (
     <div className="stack" style={{ '--gap': '16px' }}>
@@ -100,7 +100,7 @@ export default function AdminSponsors() {
       {data.sponsors.length === 0 ? <p className="muted">No sponsors yet.</p> : (
         <div className="card">
           <table className="table">
-            <thead><tr><th>Sponsor</th><th>Type</th><th>Placements</th><th>Status</th><th>Views</th><th>Clicks</th><th>CTR</th><th /></tr></thead>
+            <thead><tr><th>Sponsor</th><th>Type</th><th>Placements</th><th>Status</th><th>Views</th><th>Clicks</th><th>CTR</th><th>Rewarded views</th><th>Ad studies</th><th /></tr></thead>
             <tbody>
               {data.sponsors.map((s) => (
                 <tr key={s.id}>
@@ -111,6 +111,8 @@ export default function AdminSponsors() {
                   <td>{s.impressions ?? 0}</td>
                   <td>{s.clicks ?? 0}</td>
                   <td>{((s.ctr ?? 0) * 100).toFixed(1)}%</td>
+                  <td>{s.rewardedViews ?? 0}</td>
+                  <td>{s.studies ?? 0}</td>
                   <td className="row" style={{ gap: 6 }}>
                     <button type="button" className="btn btn-sm" onClick={() => setForm({ ...blank(), ...s, startsAt: s.startsAt ?? '', endsAt: s.endsAt ?? '', agreement: true })}>Edit</button>
                     <ConfirmButton onConfirm={async () => { await api.del(`/sponsors/admin/${s.id}`); reload(); }} />
@@ -119,7 +121,7 @@ export default function AdminSponsors() {
               ))}
             </tbody>
           </table>
-          <p className="small muted" style={{ margin: '8px 0 0' }}>Views are counted once per learner per day when at least half the ad is on screen for a second; clicks once per learner per day. No learner identities are stored with these numbers.</p>
+          <p className="small muted" style={{ margin: '8px 0 0' }}>Views are counted once per learner per day when at least half the ad is on screen for a second; clicks once per learner per day. Rewarded views (full 15-second Spotlights that earn XP) and Ad Studies are reported separately so sponsors know they were rewarded. Clicks never earn XP. No learner identities are stored with these numbers.</p>
         </div>
       )}
     </div>

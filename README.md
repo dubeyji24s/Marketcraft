@@ -138,6 +138,15 @@ Directly sold, **contextual** sponsor slots, managed in **Admin → Sponsors**:
 - **Never shown to Junior Creators.**
 - Aggregate view and click reports export as CSV for invoicing.
 
+## XP wallet and premium tools
+
+- Every XP you earn goes into your **XP wallet** (`/app/rewards`, gold coin in the menu). Levels use *total* XP, so spending never lowers your level.
+- **Premium tools cost 500 XP each:** Brand Kit (Lab → Brand), Launch Your Own Product (Launch Simulator) and 7-Day Campaign Pack (Connection Coach). They're new extras for marketing your own business. Nothing that was free before is locked.
+- **Sponsor Spotlight (+10 XP):** a grown-up learner can choose to watch a sponsor's 15-second spotlight. The server times the view, and XP is capped at 5 spotlights a day and one per sponsor per day.
+- **Ad Study (+50 XP):** after a spotlight, answer two questions about what made the ad work (its promise and its call to action). It pays once per sponsor.
+- **Clicks never earn XP.** Paying people to click ads is click fraud and would give sponsors fake interest. Rewarded views and Ad Studies appear as separate columns in the sponsor report.
+- Junior Creators never see ads, so they earn XP from lessons, missions, ideas and the Studio instead.
+
 See [docs/SPONSORS.md](docs/SPONSORS.md) for the rules and how to sell placements.
 
 ## Learn by doing (not a maths class)

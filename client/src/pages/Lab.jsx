@@ -21,6 +21,8 @@ import { buildTemplates } from '../components/templates.js';
 import { setPracticeWatermark } from '../lib/watermark.js';
 import ConnectionCoach from '../components/ConnectionCoach.jsx';
 import SponsorSlot from '../components/SponsorSlot.jsx';
+import { BrandKit } from '../components/PremiumTools.jsx';
+import { usePremium } from '../lib/premium.js';
 
 const TABS = [
   ['brand', 'star', 'My brand'],
@@ -453,6 +455,7 @@ export default function Lab() {
     if (c === 'failed') toast('Canva connection did not finish. Please try again.', 'error');
   }, [location.search, toast]);
   const user = useAuth((x) => x.user);
+  const premium = usePremium();
   const [practiceId, setPracticeId] = useState(() => { try { return localStorage.getItem('mc-practice-brand') || ''; } catch { return ''; } });
   const pickPractice = (pid) => { setPracticeId(pid); try { localStorage.setItem('mc-practice-brand', pid); } catch { /* ignore */ } toast('Practice brand selected. Try the Creator or Design Studio!', 'success'); };
   const isPractice = data?.mode === 'practice';
@@ -518,8 +521,8 @@ export default function Lab() {
           <button key={k} role="tab" className="tab" aria-selected={current === k} onClick={() => setTab(k)}><Icon name={icon} size={16} /> {label}</button>
         ))}
       </div>
-      {current === 'brand' && (partnerMode ? <PartnerCard partner={p} missionId={data.missionId} /> : practice ? <PracticeBrands brands={data.practiceBrands} current={pBrand.id} onPick={pickPractice} /> : <BrandForm brand={data.brand} onSaved={(b) => { setData({ ...data, brand: b }); setTab('creator'); }} />)}
-      {current === 'connect' && own && <ConnectionCoach brand={data.brand} onMakeAds={(hooks) => { setHandoff({ kind: 'creator', prompt: hooks[0] }); setTab('creator'); }} />}
+      {current === 'brand' && (partnerMode ? <PartnerCard partner={p} missionId={data.missionId} /> : practice ? <PracticeBrands brands={data.practiceBrands} current={pBrand.id} onPick={pickPractice} /> : <><BrandKit brand={data.brand} unlocked={premium.has('brand-kit')} /><BrandForm brand={data.brand} onSaved={(b) => { setData({ ...data, brand: b }); setTab('creator'); }} /></>)}
+      {current === 'connect' && own && <ConnectionCoach campaignUnlocked={premium.has('campaign-pack')} brand={data.brand} onMakeAds={(hooks) => { setHandoff({ kind: 'creator', prompt: hooks[0] }); setTab('creator'); }} />}
       {current === 'team' && <AgentsPanel />}
       {current === 'tools' && <Toolkit s={sForTools} brandReady={brandReady} onHandoff={(h) => { setHandoff(h); setTab(h.kind === 'video' ? 'video' : 'design'); }} />}
       {current === 'creator' && <Creator key={handoff?.kind === 'creator' ? handoff.prompt : 'creator'} initialPrompt={handoff?.kind === 'creator' ? `A poster for ${active?.name}: ${handoff.prompt}` : ''} brand={active?.name} canvaConnected={canva.data?.connected} guardRequest={guards.request} partnerLabel={partnerMode ? p.displayName : null}

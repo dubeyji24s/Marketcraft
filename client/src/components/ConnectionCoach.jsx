@@ -8,8 +8,9 @@ import { Icon, IconTile, TONE_ORDER } from './Icon.jsx';
 import { useAuth } from '../store/auth.js';
 import { BUSINESS_KINDS } from '@connect';
 import { downloadText, safeName } from '../lib/download.js';
+import { PremiumLock, campaignFromPlan, campaignText } from './PremiumTools.jsx';
 
-export default function ConnectionCoach({ brand, onMakeAds }) {
+export default function ConnectionCoach({ brand, onMakeAds, campaignUnlocked = false }) {
   const role = useAuth((s) => s.user?.role);
   const kid = role === 'kid';
   const [f, setF] = useState({ name: brand?.name ?? '', what: brand?.description ?? '', kind: 'products', launched: true, audience: brand?.audience ?? '', benefit: brand?.keyMessages ?? '', where: 'both', url: brand?.website ?? '' });
@@ -17,6 +18,7 @@ export default function ConnectionCoach({ brand, onMakeAds }) {
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const [campaign, setCampaign] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function learnSite() {
@@ -137,6 +139,16 @@ export default function ConnectionCoach({ brand, onMakeAds }) {
             <button type="button" className="btn btn-primary" onClick={() => onMakeAds(plan.adHooks ?? [`${plan.connections[0].try}`])}><Icon name="wand" size={16} /> Make an ad from this</button>
             <button type="button" className="btn" onClick={() => downloadText(asText(), `${safeName(plan.name)}-connection-plan.txt`)}><Icon name="share" size={16} /> Download plan</button>
           </div>
+          {campaignUnlocked ? (
+            <div className="card">
+              <div className="row spread">
+                <h3 className="title-with-icon" style={{ margin: 0 }}><IconTile name="calendar" tone="teal" size={32} /> 7-Day Campaign Pack <span className="chip chip-success">Premium</span></h3>
+                {!campaign ? <button type="button" className="btn btn-primary btn-sm" onClick={() => setCampaign(campaignFromPlan(plan))}>Build my 7-day campaign</button>
+                  : <button type="button" className="btn btn-sm" onClick={() => downloadText(campaignText(plan, campaign), `${safeName(plan.name)}-7-day-campaign.md`)}><Icon name="share" size={14} /> Download</button>}
+              </div>
+              {campaign && <div className="campaign-days" style={{ marginTop: 12 }}>{campaign.map((d) => <div key={d.day} className="campaign-day"><b>Day {d.day}: {d.theme}</b><span className="small">{d.post}</span><span className="small muted">Do: {d.action}</span><span className="chip">Measure: {d.goal}</span></div>)}</div>}
+            </div>
+          ) : <PremiumLock name="7-Day Campaign Pack" blurb="Turn this plan into a day-by-day campaign: one post, one action and one goal per day." />}
         </section>
       )}
     </div>

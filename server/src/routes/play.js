@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { reward, activity } from '../progress.js';
-import { todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, dayKey, flashbackPicks, SCENE_TYPES, storyboardScore } from '../play/rules.js';
+import { todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, dayKey, flashbackPicks, SCENE_TYPES, storyboardScore, PREMIUM, PREMIUM_COST, xpBalance } from '../play/rules.js';
 import { SCENARIOS } from '../lessons-scenarios.js';
 import { verifyCode, trackOf } from './studio.js';
 import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '../play/course.js';
@@ -186,6 +186,20 @@ router.post('/practice-done', async (req, res) => {
   }
   const play = await activity(req.user, kind);
   res.json({ xpEarned: first ? p.xp : 0, newBadges: [...newBadges, ...play.newBadges], play });
+});
+
+// ---- XP wallet & premium tools (500 XP each) ----
+router.get('/premium', (req, res) => {
+  res.json({ cost: PREMIUM_COST, balance: xpBalance(req.user), spent: req.user.xpSpent ?? 0, xp: req.user.xp ?? 0, unlocked: req.user.premium ?? [], catalog: PREMIUM });
+});
+router.post('/premium/:id', async (req, res) => {
+  const item = PREMIUM.find((p) => p.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Tool not found.' });
+  const unlocked = req.user.premium ?? [];
+  if (unlocked.includes(item.id)) return res.status(409).json({ error: 'Already unlocked.' });
+  if (xpBalance(req.user) < PREMIUM_COST) return res.status(400).json({ error: `You need ${PREMIUM_COST} XP to unlock this. Keep learning to earn more!` });
+  await db.update('users', req.user.id, { xpSpent: (req.user.xpSpent ?? 0) + PREMIUM_COST, premium: [...unlocked, item.id] });
+  res.json({ unlocked: [...unlocked, item.id], balance: xpBalance(req.user) });
 });
 
 // ---- checklists (online / offline marketing): progress saved per learner ----

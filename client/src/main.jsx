@@ -17,6 +17,8 @@ import Interviews from './pages/Interviews.jsx';
 import { StudioHome, ChallengeView } from './pages/Studio.jsx';
 import { CertificateList, CertificateView } from './pages/Certificates.jsx';
 import Admin from './pages/Admin.jsx';
+import XpPops from './components/XpPops.jsx';
+import Rewards from './pages/Rewards.jsx';
 import Cards from './pages/Cards.jsx';
 import Ideas from './pages/Ideas.jsx';
 import Review from './pages/Review.jsx';
@@ -80,6 +82,7 @@ function App() {
           <Route path="toolkit" element={<Toolkit />} />
           <Route path="detective" element={<Detective />} />
           <Route path="launch" element={<Launch />} />
+          <Route path="rewards" element={<Rewards />} />
           <Route path="personalize" element={<Personalize />} />
           <Route path="course" element={<Course />} />
           <Route path="interviews" element={<Interviews />} />
@@ -98,6 +101,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Toasts />
+      <XpPops />
       <Celebration />
     </Router>
   );

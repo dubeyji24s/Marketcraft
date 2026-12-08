@@ -7,10 +7,10 @@ import { checkRelevance, checkRequest, docText } from '@guard';
 import { PRACTICE_BRANDS, practiceBrand } from '@practice';
 import { connectionPlan } from '@connect';
 import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '@course';
-import { storyboardScore, SCENE_TYPES } from '@play';
+import { storyboardScore, SCENE_TYPES, PREMIUM, PREMIUM_COST, xpBalance, SPOTLIGHT_SECONDS, SPOTLIGHT_XP, SPOTLIGHT_DAILY_CAP, AD_STUDY_XP } from '@play';
 import { applyActivity, todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, MEDAL_VIEWS, dayKey, flashbackPicks } from '@play';
 
-const KEY = 'mc-preview-db-v13';
+const KEY = 'mc-preview-db-v14';
 const trackOf = (role) => (role === 'kid' ? 'junior' : role === 'professional' || role === 'admin' ? 'executive' : 'growth');
 const TRACK_NAMES = { junior: 'Junior Creators', growth: 'Growth Accelerator', executive: 'Executive Pro' };
 const AI_OFF = 'This AI feature needs the full Marketcraft app. Everything else in this preview works.';
@@ -805,6 +805,72 @@ on('GET', '/sponsors', (_p, _b, qs) => {
 });
 on('POST', '/sponsors/:id/impression', ({ id: sid }) => { const u = need(); const x = (db().sponsors ?? []).find((y) => y.id === sid); if (x && u.role !== 'kid' && !spSeen.has(`i${u.id}${sid}`)) { spSeen.add(`i${u.id}${sid}`); x.impressions += 1; } return { ok: true }; });
 on('POST', '/sponsors/:id/click', ({ id: sid }) => { const u = need(); const x = (db().sponsors ?? []).find((y) => y.id === sid) ?? fail(404, 'Not found.'); if (u.role !== 'kid' && !spSeen.has(`c${u.id}${sid}`)) { spSeen.add(`c${u.id}${sid}`); x.clicks += 1; } return { url: x.url }; });
+// rewarded Sponsor Spotlight (+10 XP, full view only) and Ad Study (+50 XP); clicks never earn XP
+const spStarts = new Map();
+const spFind = (sid) => (db().sponsors ?? []).find((y) => y.id === sid);
+const adDay = (u) => (u.adXp?.date === dayKey() ? u.adXp : { date: dayKey(), views: [] });
+on('POST', '/sponsors/:id/spotlight/start', ({ id: sid }) => {
+  const u = need(); const x = spFind(sid);
+  if (!x || !spLive(x) || u.role === 'kid') fail(404, 'Not found.');
+  spStarts.set(`${u.id}:${sid}`, Date.now());
+  const d = adDay(u);
+  return { seconds: SPOTLIGHT_SECONDS, eligible: d.views.length < SPOTLIGHT_DAILY_CAP && !d.views.includes(sid), left: Math.max(0, SPOTLIGHT_DAILY_CAP - d.views.length) };
+});
+on('POST', '/sponsors/:id/spotlight/done', ({ id: sid }) => {
+  const u = need(); const x = spFind(sid);
+  if (!x || u.role === 'kid') fail(404, 'Not found.');
+  const started = spStarts.get(`${u.id}:${sid}`); spStarts.delete(`${u.id}:${sid}`);
+  if (!started || Date.now() - started < (SPOTLIGHT_SECONDS - 1) * 1000) fail(400, 'Watch the whole spotlight to earn XP.');
+  const d = adDay(u);
+  const studyAvailable = !(u.adStudies ?? []).includes(sid);
+  if (d.views.includes(sid) || d.views.length >= SPOTLIGHT_DAILY_CAP) return { xpEarned: 0, studyAvailable, message: d.views.length >= SPOTLIGHT_DAILY_CAP ? `You've earned XP from ${SPOTLIGHT_DAILY_CAP} spotlights today. Come back tomorrow!` : 'Already counted today.' };
+  u.adXp = { date: d.date, views: [...d.views, sid] };
+  x.rewardedViews = (x.rewardedViews ?? 0) + 1;
+  reward(u, SPOTLIGHT_XP, []);
+  return { xpEarned: SPOTLIGHT_XP, studyAvailable };
+});
+const G_CTAS = ['Follow us for more', 'Read our story', 'Sign up for the newsletter', 'Call for a quote', 'Download the app'];
+const G_HEADS = ['We have been in business for 20 years', 'Our team loves what we do', 'Something new is coming soon', 'Thank you to all our customers'];
+function spShuffle(list, seed) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return list.map((v, i) => ({ v, k: Math.imul(h ^ (i + 1), 2654435761) >>> 0 })).sort((a, b) => a.k - b.k).map((o) => o.v);
+}
+function spQuestions(x, uid) {
+  const others = (db().sponsors ?? []).filter((o) => o.id !== x.id);
+  const pick = (right, pool) => spShuffle([right, ...spShuffle([...new Set(pool.filter((p) => p && p !== right))], x.id).slice(0, 2)], `${uid}:${x.id}:${right}`);
+  const q1 = pick(x.headline, [...others.map((o) => o.headline), ...G_HEADS]);
+  const q2 = pick(x.cta || 'Learn more', [...others.map((o) => o.cta), ...G_CTAS]);
+  return [{ q: 'What did the ad promise?', options: q1, answer: q1.indexOf(x.headline) }, { q: 'What was the one call to action?', options: q2, answer: q2.indexOf(x.cta || 'Learn more') }];
+}
+on('GET', '/sponsors/:id/study', ({ id: sid }) => {
+  const u = need(); const x = spFind(sid);
+  if (!x || u.role === 'kid') fail(404, 'Not found.');
+  if (!adDay(u).views.includes(sid)) fail(400, 'Watch the full spotlight first.');
+  return { questions: spQuestions(x, u.id).map(({ q, options }) => ({ q, options })), xp: AD_STUDY_XP, done: (u.adStudies ?? []).includes(sid) };
+});
+on('POST', '/sponsors/:id/study', ({ id: sid }, body) => {
+  const u = need(); const x = spFind(sid);
+  if (!x || u.role === 'kid') fail(404, 'Not found.');
+  if (!adDay(u).views.includes(sid)) fail(400, 'Watch the full spotlight first.');
+  const answers = Array.isArray(body?.answers) ? body.answers : [];
+  const results = spQuestions(x, u.id).map((q, i) => ({ correct: answers[i] === q.answer, answer: q.answer }));
+  const allRight = results.every((r) => r.correct);
+  let xpEarned = 0;
+  if (allRight && !(u.adStudies ?? []).includes(sid)) { u.adStudies = [...(u.adStudies ?? []), sid]; x.studies = (x.studies ?? 0) + 1; reward(u, AD_STUDY_XP, []); xpEarned = AD_STUDY_XP; }
+  return { results, xpEarned, allRight };
+});
+// premium tools: 500 XP each, spent from the wallet (levels use total XP, so they never drop)
+on('GET', '/play/premium', () => { const u = need(); return { cost: PREMIUM_COST, balance: xpBalance(u), spent: u.xpSpent ?? 0, xp: u.xp ?? 0, unlocked: u.premium ?? [], catalog: PREMIUM }; });
+on('POST', '/play/premium/:id', ({ id: pid }) => {
+  const u = need();
+  if (!PREMIUM.some((t) => t.id === pid)) fail(404, 'Unknown tool.');
+  if ((u.premium ?? []).includes(pid)) fail(409, 'You already unlocked this tool.');
+  if (xpBalance(u) < PREMIUM_COST) fail(400, `You need ${PREMIUM_COST} XP to unlock this tool. Keep learning to earn more!`);
+  u.xpSpent = (u.xpSpent ?? 0) + PREMIUM_COST;
+  u.premium = [...(u.premium ?? []), pid];
+  return { unlocked: u.premium, balance: xpBalance(u) };
+});
 on('GET', '/sponsors/admin/all', () => { needAdmin(); return { placements: SP_PLACEMENTS, topics: SP_TOPICS, sponsors: (db().sponsors ?? []).map((x) => ({ ...x, live: spLive(x), ctr: x.impressions ? x.clicks / x.impressions : 0 })) }; });
 function spClean(b) {
   if (b.agreement !== true) fail(400, 'Confirm the sponsor agreed to this placement (and owns the images and claims).');

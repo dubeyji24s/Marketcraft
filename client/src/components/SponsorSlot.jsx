@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../store/auth.js';
 import { Icon } from './Icon.jsx';
+import Spotlight from './Spotlight.jsx';
 
 export default function SponsorSlot({ placement, topic = 'general', kind = 'ad', className = '' }) {
   const role = useAuth((s) => s.user?.role);
   const [sponsor, setSponsor] = useState(null);
   const [why, setWhy] = useState(false);
+  const [spot, setSpot] = useState(false);
   const ref = useRef(null);
 
   useEffect(() => {
@@ -50,10 +52,12 @@ export default function SponsorSlot({ placement, topic = 'general', kind = 'ad',
           {sponsor.body && <span className="small">{sponsor.body}</span>}
           {!example && <span className="small muted">{sponsor.name}</span>}
         </div>
+        <button type="button" className="btn btn-sm btn-primary sponsor-watch" onClick={() => setSpot(true)}><span className="xp-coin" aria-hidden>XP</span> Watch · +10 XP</button>
         <a href={sponsor.url} target="_blank" rel="sponsored noopener noreferrer" className="btn btn-sm sponsor-cta" onClick={(e) => { e.preventDefault(); open(); }}>
           {sponsor.cta || 'Learn more'} <Icon name="share" size={14} />
         </a>
       </div>
+      {spot && <Spotlight sponsor={sponsor} onClose={() => setSpot(false)} />}
       {example && <p className="small muted" style={{ margin: '8px 0 0' }}>Study it: where does the headline sit, what's the one call to action, and how does it show the benefit{sponsor.image ? ' in the picture' : ''}?</p>}
     </aside>
   );

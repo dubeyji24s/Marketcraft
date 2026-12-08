@@ -169,3 +169,20 @@ export function storyboardScore(sb) {
 // ---- junior medal ------------------------------------------------------------------------
 export const MEDAL_VIEWS = 1000;
 export const MEDAL_STATUSES = ['requested', 'approved', 'shipped', 'declined'];
+
+// ---- XP wallet & premium tools ------------------------------------------------------------
+// Total XP drives levels and never goes down. Spending XP on premium tools only lowers the
+// spendable balance (xp − xpSpent). Premium tools are for marketing your OWN business.
+export const PREMIUM_COST = 500;
+export const PREMIUM = [
+  { id: 'brand-kit', name: 'Brand Kit', icon: 'palette', tone: 'pink', blurb: 'A downloadable brand guide: colours, voice, do\'s and don\'ts, hashtags and ready-to-use post starters for your brand.' },
+  { id: 'launch-own', name: 'Launch Your Own Product', icon: 'rocket', tone: 'orange', blurb: 'Run the Launch Simulator with your own product, price and costs instead of the practice brands.' },
+  { id: 'campaign-pack', name: '7-Day Campaign Pack', icon: 'calendar', tone: 'teal', blurb: 'Turn your Connection Coach plan into a 7-day campaign: one post, one action and one goal per day.' },
+];
+export const xpBalance = (user) => Math.max(0, (user.xp ?? 0) - (user.xpSpent ?? 0));
+
+// ---- rewarded sponsor views -------------------------------------------------------------------
+export const SPOTLIGHT_SECONDS = 15;
+export const SPOTLIGHT_XP = 10;
+export const SPOTLIGHT_DAILY_CAP = 5;
+export const AD_STUDY_XP = 50;

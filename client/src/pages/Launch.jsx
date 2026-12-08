@@ -10,6 +10,8 @@ import { api } from '../lib/api.js';
 import { announcePlay } from '../lib/play.js';
 import { downloadText } from '../lib/download.js';
 import SponsorSlot from '../components/SponsorSlot.jsx';
+import { PremiumLock } from '../components/PremiumTools.jsx';
+import { usePremium } from '../lib/premium.js';
 import { CHANNELS, BOOSTS, TRACK_SETUP, simulate, priceFeel } from '../lib/launchSim.js';
 
 const money = (n, d = 0) => (Number.isFinite(n) ? (Math.abs(n) < 0.5 / 10 ** d ? 0 : n).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: d, minimumFractionDigits: d }) : '–');
@@ -21,7 +23,10 @@ export default function Launch() {
   const setup = TRACK_SETUP[track];
   const [step, setStep] = useState(0);
   const [brandId, setBrandId] = useState(kid ? 'sunny-lemonade' : track === 'pro' ? 'trail-gear' : 'bloom-candles');
-  const brand = PRACTICE_BRANDS.find((b) => b.id === brandId);
+  const premium = usePremium();
+  const [own, setOwn] = useState({ name: 'My product', kind: 'products', price: 20, cost: 8 });
+  const ownBrand = { id: 'own', name: own.name || 'My product', kind: own.kind, price: Number(own.price) || 1, cost: Number(own.cost) || 0, color: '#fbbf24', emoji: '⭐', tagline: 'Your own product' };
+  const brand = brandId === 'own' ? ownBrand : PRACTICE_BRANDS.find((b) => b.id === brandId);
   const [price, setPrice] = useState(brand.price);
   const [spend, setSpend] = useState({});
   const [hours, setHours] = useState({});
@@ -29,7 +34,7 @@ export default function Launch() {
   const [shown, setShown] = useState(0);
   const [result, setResult] = useState(null);
 
-  useEffect(() => { setPrice(brand.price); }, [brandId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPrice(brand.price); }, [brandId, own.price]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = Object.values(spend).reduce((a, x) => a + x, 0);
   const used = Object.values(hours).reduce((a, x) => a + x, 0) + (boosts.includes('followup') ? 1 : 0);
   const [feel] = priceFeel(price, brand.price);
@@ -78,6 +83,20 @@ export default function Launch() {
                 <span className="practice-brand-emoji" aria-hidden>{b.emoji}</span><b>{b.name}</b><small>{b.tagline}</small><span className="small muted">Costs {money(b.cost, 2)} each to make</span>
               </button>
             ))}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            {premium.has('launch-own') ? (
+              <div className={`card own-product ${brandId === 'own' ? 'on' : ''}`}>
+                <div className="row spread"><b className="title-with-icon"><IconTile name="star" tone="amber" size={32} /> My own product <span className="chip chip-success">Premium</span></b>
+                  <button type="button" className={`btn btn-sm ${brandId === 'own' ? 'btn-primary' : ''}`} onClick={() => setBrandId('own')}>{brandId === 'own' ? 'Selected' : 'Use my product'}</button></div>
+                <div className="tk-fields4" style={{ marginTop: 10 }}>
+                  <label className="field tk-field"><span>Name</span><input value={own.name} maxLength={60} onChange={(e) => setOwn({ ...own, name: e.target.value })} /></label>
+                  <label className="field tk-field"><span>Type</span><select value={own.kind} onChange={(e) => setOwn({ ...own, kind: e.target.value })}><option value="food">Food & drink</option><option value="products">Products</option><option value="service">Service</option><option value="online">Online shop</option></select></label>
+                  <label className="field tk-field"><span>Usual price ($)</span><input type="number" min="0.5" step="0.5" value={own.price} onChange={(e) => setOwn({ ...own, price: e.target.value })} /></label>
+                  <label className="field tk-field"><span>Cost to make each ($)</span><input type="number" min="0" step="0.5" value={own.cost} onChange={(e) => setOwn({ ...own, cost: e.target.value })} /></label>
+                </div>
+              </div>
+            ) : <PremiumLock name="Launch Your Own Product" blurb="Simulate a launch with your own product, price and costs." />}
           </div>
           <button type="button" className="btn btn-primary" style={{ marginTop: 14 }} onClick={() => setStep(1)}>Next: set the price →</button>
         </section>

@@ -403,3 +403,54 @@ test('sponsors: contextual only, never for juniors, agreement required, counts a
   await admin('PUT', `/sponsors/admin/${id}`, { ...base, agreement: true, endsAt: '2020-01-01' });
   assert.equal((await adult('GET', '/sponsors?placement=toolkit')).body.sponsor, null, 'ended campaigns stop showing');
 });
+
+test('rewarded spotlight (+10), ad study (+50), clicks earn nothing, premium unlocks cost 500 XP', async () => {
+  const admin = await adultClient('xp-admin', 'teacher@school.edu');
+  const adult = await adultClient('xp-adult');
+  const kid = await kidClient('xp-kid');
+  const sp = (await admin('POST', '/sponsors/admin', { name: 'Maple Print', headline: 'Flyers from $9, ready tomorrow', cta: 'See print deals', url: 'https://example.com/p', placements: ['toolkit'], agreement: true })).body.sponsor;
+  const me = () => db.find('users', (u) => u.firebaseUid === 'xp-adult');
+  const xp0 = me().xp ?? 0;
+
+  assert.equal((await kid('POST', `/sponsors/${sp.id}/spotlight/start`)).status, 404, 'no ads or ad XP for juniors');
+  await adult('POST', `/sponsors/${sp.id}/spotlight/start`);
+  assert.equal((await adult('POST', `/sponsors/${sp.id}/spotlight/done`)).status, 400, 'finishing early earns nothing');
+
+  const realNow = Date.now;
+  try {
+    await adult('POST', `/sponsors/${sp.id}/spotlight/start`);
+    Date.now = () => realNow() + 16_000;
+    const done = await adult('POST', `/sponsors/${sp.id}/spotlight/done`);
+    assert.equal(done.body.xpEarned, 10);
+    Date.now = realNow;
+    await adult('POST', `/sponsors/${sp.id}/spotlight/start`);
+    Date.now = () => realNow() + 16_000;
+    assert.equal((await adult('POST', `/sponsors/${sp.id}/spotlight/done`)).body.xpEarned, 0, 'once per sponsor per day');
+  } finally { Date.now = realNow; }
+
+  await adult('POST', `/sponsors/${sp.id}/click`);
+  assert.equal(me().xp, xp0 + 10, 'clicking a sponsor never earns XP');
+
+  const study = await adult('GET', `/sponsors/${sp.id}/study`);
+  assert.equal(study.body.questions.length, 2);
+  const right = study.body.questions.map((q, i) => q.options.indexOf(i === 0 ? 'Flyers from $9, ready tomorrow' : 'See print deals'));
+  const wrong = await adult('POST', `/sponsors/${sp.id}/study`, { answers: right.map((a) => (a + 1) % 3) });
+  assert.equal(wrong.body.xpEarned, 0);
+  const ok = await adult('POST', `/sponsors/${sp.id}/study`, { answers: right });
+  assert.equal(ok.body.xpEarned, 50);
+  assert.equal((await adult('POST', `/sponsors/${sp.id}/study`, { answers: right })).body.xpEarned, 0, 'study XP once per sponsor');
+  const rep = (await admin('GET', '/sponsors/admin/all')).body.sponsors.find((s) => s.id === sp.id);
+  assert.equal(rep.rewardedViews, 1, 'rewarded views reported separately to sponsors');
+
+  // premium: 500 XP each, spending doesn't lower total XP (levels)
+  assert.equal((await adult('POST', '/play/premium/brand-kit')).status, 400, 'not enough XP yet');
+  await db.update('users', me().id, { xp: 1200 });
+  const un = await adult('POST', '/play/premium/brand-kit');
+  assert.deepEqual(un.body.unlocked, ['brand-kit']);
+  assert.equal(un.body.balance, 700);
+  assert.equal(me().xp, 1200, 'total XP (and level) unchanged');
+  assert.equal((await adult('POST', '/play/premium/brand-kit')).status, 409);
+  await adult('POST', '/play/premium/launch-own');
+  assert.equal((await adult('POST', '/play/premium/campaign-pack')).status, 400, '200 XP left: not enough');
+  assert.equal((await adult('GET', '/play/premium')).body.balance, 200);
+});
