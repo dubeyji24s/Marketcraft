@@ -9,6 +9,7 @@ import { useUI } from '../store/ui.js';
 import { api } from '../lib/api.js';
 import { announcePlay } from '../lib/play.js';
 import { downloadText } from '../lib/download.js';
+import SponsorSlot from '../components/SponsorSlot.jsx';
 import { CHANNELS, BOOSTS, TRACK_SETUP, simulate, priceFeel } from '../lib/launchSim.js';
 
 const money = (n, d = 0) => (Number.isFinite(n) ? (Math.abs(n) < 0.5 / 10 ** d ? 0 : n).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: d, minimumFractionDigits: d }) : '–');
@@ -168,6 +169,7 @@ export default function Launch() {
                 <button type="button" className="btn" onClick={() => setStep(1)}>Try another price</button>
                 <button type="button" className="btn" onClick={() => downloadText(planText(), `${brand.id}-launch-plan.txt`)}><Icon name="share" size={16} /> Download my plan</button>
               </div>
+              <SponsorSlot placement="launch" topic="money" />
             </>
           )}
         </section>

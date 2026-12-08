@@ -11,6 +11,7 @@ import { useAuth } from '../store/auth.js';
 import { useUI } from '../store/ui.js';
 import { downloadText, safeName } from '../lib/download.js';
 import { announcePlay } from '../lib/play.js';
+import SponsorSlot from '../components/SponsorSlot.jsx';
 
 export const BLOCKS = {
   hook: { label: 'Hook', icon: 'zap', tone: 'orange', kid: 'Grab attention in 3 seconds!', grown: 'Stop the scroll: a question, surprise or bold visual', say: 'Ever wished your lunch stayed cold till noon?' },
@@ -85,6 +86,7 @@ export default function Storyboard() {
           </button>
         ))}
       </div>
+      <SponsorSlot placement="storyboard" kind="example" topic="video" />
     </div>
   );
 }

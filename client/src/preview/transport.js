@@ -10,7 +10,7 @@ import { buildCourse, markStep, closeCompletedDays, profileFromAnswers } from '@
 import { storyboardScore, SCENE_TYPES } from '@play';
 import { applyActivity, todaySummary, levelInfo, levelTitle, PLAN_ORDER, ideaProgress, ideaReward, IDEA_LIMIT, MEDAL_VIEWS, dayKey, flashbackPicks } from '@play';
 
-const KEY = 'mc-preview-db-v12';
+const KEY = 'mc-preview-db-v13';
 const trackOf = (role) => (role === 'kid' ? 'junior' : role === 'professional' || role === 'admin' ? 'executive' : 'growth');
 const TRACK_NAMES = { junior: 'Junior Creators', growth: 'Growth Accelerator', executive: 'Executive Pro' };
 const AI_OFF = 'This AI feature needs the full Marketcraft app. Everything else in this preview works.';
@@ -75,6 +75,11 @@ function seed() {
     ],
     ideas: [],
     medals: [],
+    // fictional demo sponsors so the preview shows how sponsor slots look
+    sponsors: [
+      { id: 'demo-sp-1', createdAt: t, name: 'PixelPress Print Co. (demo)', kind: 'ad', headline: 'Flyers and posters from $9, ready tomorrow', body: 'Demo sponsor for this preview. Real sponsors are added by the admin.', cta: 'See print deals', url: 'https://example.com/', image: '', color: '#d4af37', placements: ['library', 'lesson', 'toolkit', 'launch'], topics: ['general'], startsAt: '', endsAt: '', active: true, impressions: 0, clicks: 0 },
+      { id: 'demo-sp-2', createdAt: t, name: 'Harbor & Pine Coffee (demo)', kind: 'example', headline: 'Your 7am ritual, roasted down the street', body: 'Fresh beans every Friday · Free refill with your own cup', cta: 'Visit the shop', url: 'https://example.com/', image: '', color: '#f97316', placements: ['lab', 'storyboard'], topics: ['general'], startsAt: '', endsAt: '', active: true, impressions: 0, clicks: 0 },
+    ],
     blobs: {},
   };
 }
@@ -783,6 +788,37 @@ on('PUT', '/play/checklists/:id', ({ id: cid }, body) => {
   u.checklists = { ...(u.checklists ?? {}), [cid]: [...new Set((body.done ?? []).map(String))].slice(0, 60) };
   return { checklists: u.checklists };
 });
+// ---- sponsors (contextual only; never for juniors) ----
+const SP_PLACEMENTS = ['library', 'lesson', 'toolkit', 'lab', 'storyboard', 'launch'];
+const SP_TOPICS = ['general', 'money', 'customers', 'brand', 'video', 'social', 'local', 'online', 'data', 'rules', 'tools'];
+const spLive = (x) => x.active && (!x.startsAt || new Date(x.startsAt) <= new Date()) && (!x.endsAt || new Date(`${x.endsAt}T23:59:59`) >= new Date());
+const spSeen = new Set();
+on('GET', '/sponsors', (_p, _b, qs) => {
+  const u = need();
+  if (u.role === 'kid') return { sponsor: null };
+  const q = new URLSearchParams(qs);
+  const kind = q.get('kind') === 'example' ? 'example' : 'ad';
+  const topic = q.get('topic') || 'general';
+  const pool = (db().sponsors ?? []).filter((x) => spLive(x) && x.placements.includes(q.get('placement')) && (x.kind ?? 'ad') === kind && (x.topics.includes('general') || x.topics.includes(topic)));
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  return { sponsor: pick ? { id: pick.id, name: pick.name, headline: pick.headline, body: pick.body, cta: pick.cta, url: pick.url, image: pick.image, color: pick.color, kind: pick.kind } : null };
+});
+on('POST', '/sponsors/:id/impression', ({ id: sid }) => { const u = need(); const x = (db().sponsors ?? []).find((y) => y.id === sid); if (x && u.role !== 'kid' && !spSeen.has(`i${u.id}${sid}`)) { spSeen.add(`i${u.id}${sid}`); x.impressions += 1; } return { ok: true }; });
+on('POST', '/sponsors/:id/click', ({ id: sid }) => { const u = need(); const x = (db().sponsors ?? []).find((y) => y.id === sid) ?? fail(404, 'Not found.'); if (u.role !== 'kid' && !spSeen.has(`c${u.id}${sid}`)) { spSeen.add(`c${u.id}${sid}`); x.clicks += 1; } return { url: x.url }; });
+on('GET', '/sponsors/admin/all', () => { needAdmin(); return { placements: SP_PLACEMENTS, topics: SP_TOPICS, sponsors: (db().sponsors ?? []).map((x) => ({ ...x, live: spLive(x), ctr: x.impressions ? x.clicks / x.impressions : 0 })) }; });
+function spClean(b) {
+  if (b.agreement !== true) fail(400, 'Confirm the sponsor agreed to this placement (and owns the images and claims).');
+  if (!b.name || b.name.trim().length < 2) fail(400, 'Sponsor name is required.');
+  if (!b.headline || b.headline.trim().length < 3) fail(400, 'Add a headline.');
+  if (!/^https:\/\//.test(b.url ?? '')) fail(400, 'Use a full https:// link.');
+  if (!b.placements?.length) fail(400, 'Choose at least one placement.');
+  const { agreement, id: _i, live: _l, ctr: _c, ...rest } = b;
+  return rest;
+}
+on('POST', '/sponsors/admin', (_, b) => { needAdmin(); const x = { id: id(), createdAt: now(), impressions: 0, clicks: 0, ...spClean(b) }; (db().sponsors ??= []).unshift(x); return { sponsor: x }; });
+on('PUT', '/sponsors/admin/:id', ({ id: sid }, b) => { needAdmin(); const x = (db().sponsors ?? []).find((y) => y.id === sid) ?? fail(404, 'Sponsor not found.'); Object.assign(x, spClean(b)); return { sponsor: x }; });
+on('DELETE', '/sponsors/admin/:id', ({ id: sid }) => { needAdmin(); db().sponsors = (db().sponsors ?? []).filter((y) => y.id !== sid); return { ok: true }; });
+
 on('GET', '/lab/status', () => {
   const u = need();
   const mission = db().challenges.find((c) => c.kind === 'ambassador');

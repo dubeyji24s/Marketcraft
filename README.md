@@ -129,6 +129,17 @@ Learners post their own marketing videos (upload or link) in **Showcase**. Video
 
 The Learn page has a **30-day plan**: 36 staff lessons in 5 themed weeks (Foundations → Words, pictures & video → Get found & plan ahead → Trust & happy customers → Grow & protect), about one a day. Kid accounts skip five adult-only lessons (for example ad budgets and email lists), so they get 31. The order lives in `client/src/lib/monthPlan.js`, and `server/test/lessons.test.js` checks that every lesson is in the plan.
 
+## Sponsors (how Marketcraft earns)
+
+Directly sold, **contextual** sponsor slots, managed in **Admin → Sponsors**:
+- Clearly labelled "Sponsored" ads on the Library, lesson, Toolkit and Launch pages.
+- "Sponsored examples" in the building tools (Lab, Storyboard).
+- Chosen by page and topic only (never personal information), with no ad networks, tracking scripts or ad cookies.
+- **Never shown to Junior Creators.**
+- Aggregate view and click reports export as CSV for invoicing.
+
+See [docs/SPONSORS.md](docs/SPONSORS.md) for the rules and how to sell placements.
+
 ## Learn by doing (not a maths class)
 
 - **Practice Lab for everyone** (`/app/lab`): before a certificate, every Lab tool (Creator, AI toolkit, Design Studio, Video Maker) works on six made-up **practice brands** (`server/src/play/practice.js`). Exports are stamped "PRACTICE". Earning any certificate (Studio challenge at 85%+, or finishing the course) unlocks **own mode** for every age.

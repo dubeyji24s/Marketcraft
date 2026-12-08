@@ -374,3 +374,32 @@ test('practice activities reward once; checklists save per learner', async () =>
   assert.equal((await kid('PUT', '/play/checklists/secret', { done: [] })).status, 404);
   assert.equal((await kid('PUT', '/play/checklists/online', { done: ['<script>'] })).status, 400);
 });
+
+test('sponsors: contextual only, never for juniors, agreement required, counts are de-duplicated', async () => {
+  const admin = await adultClient('sp-admin', 'teacher@school.edu');
+  const adult = await adultClient('sp-adult');
+  const kid = await kidClient('sp-kid');
+  const base = { name: 'TrailMate', headline: 'Light gear for weekend hikes', url: 'https://example.com/trail', placements: ['toolkit'], topics: ['general'] };
+  assert.equal((await admin('POST', '/sponsors/admin', base)).status, 400, 'sponsor agreement must be confirmed');
+  assert.equal((await admin('POST', '/sponsors/admin', { ...base, agreement: true, url: 'http://example.com' })).status, 400, 'https only');
+  assert.equal((await adult('POST', '/sponsors/admin', { ...base, agreement: true })).status, 403, 'admins only');
+  const c = await admin('POST', '/sponsors/admin', { ...base, agreement: true });
+  assert.equal(c.status, 201);
+  const id = c.body.sponsor.id;
+  const got = await adult('GET', '/sponsors?placement=toolkit&topic=money');
+  assert.equal(got.body.sponsor.name, 'TrailMate');
+  assert.equal(got.body.sponsor.impressions, undefined, 'stats are not exposed to learners');
+  assert.equal((await adult('GET', '/sponsors?placement=lab')).body.sponsor, null, 'only where the sponsor chose to appear');
+  assert.equal((await kid('GET', '/sponsors?placement=toolkit')).body.sponsor, null, 'no ads for Junior Creators');
+  assert.equal((await kid('POST', `/sponsors/${id}/click`)).status, 404);
+  await adult('POST', `/sponsors/${id}/impression`);
+  await adult('POST', `/sponsors/${id}/impression`);
+  const click = await adult('POST', `/sponsors/${id}/click`);
+  assert.equal(click.body.url, 'https://example.com/trail');
+  const rep = (await admin('GET', '/sponsors/admin/all')).body.sponsors.find((s) => s.id === id);
+  assert.equal(rep.impressions, 1, 'one impression per learner per day');
+  assert.equal(rep.clicks, 1);
+  assert.ok(!JSON.stringify(db.get('sponsors', id)).includes('sp-adult'), 'no learner identity stored with sponsors');
+  await admin('PUT', `/sponsors/admin/${id}`, { ...base, agreement: true, endsAt: '2020-01-01' });
+  assert.equal((await adult('GET', '/sponsors?placement=toolkit')).body.sponsor, null, 'ended campaigns stop showing');
+});

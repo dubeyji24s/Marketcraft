@@ -8,6 +8,8 @@ import { useUI } from '../store/ui.js';
 import { buildPlan } from '../lib/monthPlan.js';
 import { announcePlay } from '../lib/play.js';
 import { kpisForLesson } from '../lib/kpis.js';
+import SponsorSlot from '../components/SponsorSlot.jsx';
+import { topicFor } from '../lib/interactive.js';
 import { Icon, IconTile, TONES, TONE_ORDER, topicIcon } from '../components/Icon.jsx';
 
 const WEEK_ICONS = ['compass', 'studio', 'calendar', 'heart', 'rocket'];
@@ -200,6 +202,7 @@ export function Library() {
           {lessons.length === 0 && <p className="muted">Nothing here yet.</p>}
         </div>
       )}
+      <SponsorSlot placement="library" />
       <ResearchEngine
         onCreated={(lesson) => {
           setData((d) => ({ lessons: [lesson, ...(d?.lessons ?? [])] }));
@@ -337,6 +340,7 @@ export function LessonView() {
           <h3 className="title-with-icon"><IconTile name="tool" tone="orange" size={32} /> Try this week</h3>
           <ol className="checklist">{lesson.actionSteps.map((t, i) => <li key={i}><span aria-hidden>☐</span>{t}</li>)}</ol>
         </div>
+        <SponsorSlot placement="lesson" topic={topicFor(lesson.slug)} />
         <div className="card">
           <h3 className="title-with-icon"><IconTile name="checklist" tone="blue" size={32} /> Sources & attribution</h3>
           <p className="small muted">

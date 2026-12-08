@@ -20,6 +20,7 @@ import { Icon, IconTile } from '../components/Icon.jsx';
 import { buildTemplates } from '../components/templates.js';
 import { setPracticeWatermark } from '../lib/watermark.js';
 import ConnectionCoach from '../components/ConnectionCoach.jsx';
+import SponsorSlot from '../components/SponsorSlot.jsx';
 
 const TABS = [
   ['brand', 'star', 'My brand'],
@@ -527,6 +528,7 @@ export default function Lab() {
       {current === 'design' && <DesignStudio brand={active} guardDoc={guards.doc} handoff={handoff?.kind === 'design' || handoff?.kind === 'doc' ? handoff : null} clearHandoff={() => setHandoff(null)} canva={canva.data} reloadCanva={canva.reload} />}
       {current === 'video' && <VideoMaker key={handoff?.kind === 'video' ? handoff.scenes[0]?.id : 'default'} brand={active?.name} guardScenes={guards.scenes} initialScenes={handoff?.kind === 'video' ? handoff.scenes : undefined} onPostToShowcase={postToShowcase} />}
       {current === 'files' && <Files s={data} />}
+      {(current === 'creator' || current === 'design' || current === 'video') && <SponsorSlot placement="lab" kind="example" topic={current === 'video' ? 'video' : 'brand'} />}
     </div>
   );
 }

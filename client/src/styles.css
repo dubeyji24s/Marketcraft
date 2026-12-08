@@ -1251,3 +1251,16 @@ label.field > span.tk-input input { flex: 1; min-width: 0; }
 .check-list li.done { opacity: 0.7; }
 .check-list li.done span { text-decoration: line-through; text-decoration-color: rgb(255 255 255 / 0.3); }
 .check-tip { display: block; margin-top: 4px; text-decoration: none; }
+
+/* ======================= Sponsors (premium, clearly labelled) ======================= */
+.sponsor { position: relative; padding: 14px 16px; border-radius: var(--radius); background: linear-gradient(135deg, color-mix(in srgb, var(--sp, #d4af37) 14%, rgb(255 255 255 / 0.04)), rgb(255 255 255 / 0.03)); border: 1px solid color-mix(in srgb, var(--sp, #d4af37) 40%, transparent); backdrop-filter: blur(14px); }
+.sponsor-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sponsor-label { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--sp, #d4af37) 70%, var(--text)); }
+.sponsor-why { background: none; border: 0; color: var(--muted); font: 600 0.75rem var(--font); text-decoration: underline; cursor: pointer; padding: 4px; }
+.sponsor-why-text { margin: 0 0 8px; font-size: 0.8rem; color: var(--muted); }
+.sponsor-body { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sponsor-img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; flex: none; }
+.sponsor-text { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; }
+.sponsor-text b { font-family: var(--font-display); font-size: 1.05rem; }
+.sponsor-cta { flex: none; }
+.sponsor-example .sponsor-img { width: 120px; height: 120px; }

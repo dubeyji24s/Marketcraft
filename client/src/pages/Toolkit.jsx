@@ -9,6 +9,9 @@ import { buildTemplates, TEMPLATE_CATEGORIES } from '../components/templates.js'
 import { DocPreview, renderDoc } from '../components/DesignEditor.jsx';
 import { FRAMEWORKS, SPEAK, GLOSSARY, ONLINE_CHECKLIST, OFFLINE_CHECKLIST, EXEC_EXTRA } from '../lib/proContent.js';
 import { useApi } from '../lib/useApi.js';
+import SponsorSlot from '../components/SponsorSlot.jsx';
+
+const TOOL_TOPICS = { budget: 'money', roi: 'money', funnel: 'data', traffic: 'online', online: 'online', offline: 'local', templates: 'brand', speak: 'brand', wizard: 'tools', cases: 'tools' };
 import { api } from '../lib/api.js';
 
 const TOOLS = {
@@ -80,6 +83,7 @@ export default function Toolkit() {
         {tool === 'online' && <Checklist id="online" exec={exec} />}
         {tool === 'offline' && <Checklist id="offline" exec={exec} />}
       </section>
+      <SponsorSlot placement="toolkit" topic={TOOL_TOPICS[tool] ?? 'tools'} />
     </div>
   );
 }
